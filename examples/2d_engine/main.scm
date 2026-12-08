@@ -1,6 +1,6 @@
-;; examples/engine_2d/main.scm
+;; examples/2d_engine/main.scm
 ;; Comprehensive 2D Engine Core showcase
-;; Run with: cargo run -- examples/engine_2d
+;; Run with: cargo run -- examples/2d_engine
 
 (require-builtin macroquad)
 (require "scheme3d/prelude")
@@ -29,7 +29,7 @@
                     (vec2 (rand-range 40 1240) (rand-range 100 680)))))
 
 (define (on-reload)
-  (displayln "[engine_2d] Hot-reloaded with persistent state & texture handle!"))
+  (displayln "[2d_engine] Hot-reloaded with persistent state & texture handle!"))
 
 (define (update dt)
   (let* ([t (+ (state-get 'time 0.0) dt)]

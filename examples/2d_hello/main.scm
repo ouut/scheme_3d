@@ -1,5 +1,5 @@
-;; examples/hello_2d/main.scm
-;; Run with: cargo run -- examples/hello_2d
+;; examples/2d_hello/main.scm
+;; Run with: cargo run -- examples/2d_hello
 
 (require-builtin macroquad)
 
@@ -8,7 +8,7 @@
   (state-set! 'pulse-radius 36.0))
 
 (define (on-reload)
-  (displayln "[hello_2d] Script hot-reloaded!"))
+  (displayln "[2d_hello] Script hot-reloaded!"))
 
 (define (update dt)
   (let ([t (+ (state-get 'time 0.0) dt)])

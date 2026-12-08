@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROJECT_DIR="${1:-examples/engine_2d}"
+PROJECT_DIR="${1:-examples/2d_engine}"
 OUT_DIR="${2:-$ROOT_DIR/dist/wasm}"
 PROFILE="${SCHEME3D_WASM_PROFILE:-release}"
 
