@@ -100,6 +100,26 @@ cargo run --release -- examples/engine_2d
 ### 3. `examples/hello_2d`（2D 基础几何图形与键鼠交互）
 展示 2D 基础几何图形、鼠标跟随十字准星、键盘方向键控制与 2D HUD 文本测量。
 
+### 4. 全 API 覆盖 2D 专题示例集（共 10 个专题，零外部素材依赖）
+
+| 示例目录 | 主题 | 覆盖的核心 API |
+| :--- | :--- | :--- |
+| `examples/2d_shapes_gallery` | 2D 矢量图元与调色板画廊 | 全部 24 个 2D 绘图函数、25 种内置颜色、`rgb`/`rgba`/`rgb8`/`rgba8`/`color-from-hex`/`color-with-alpha`/`color-r/g/b/a` |
+| `examples/2d_transforms_and_scissor` | 太阳系层级变换与裁剪视口 | `with-transform`、`push/pop/reset-transform`、`translate/rotate/scale-2d`、`transform-point-2d`、`with-scissor`、全套 `vec2` 数学 |
+| `examples/2d_camera_world` | 2D 开放世界相机 | `make-camera-2d`、`camera-2d-set-*!`、`world->screen` / `screen->world`、`with-camera-2d`、鼠标拖拽与滚轮缩放 |
+| `examples/2d_sprites_and_tilemap` | 精灵表与 Tilemap 瓦片地图 | `texture-from-rgba`、`texture-set-filter!`、`set-default-texture-filter!`、`draw-texture`、`draw-texture-ex`、`sprite-sheet-rect` |
+| `examples/2d_render_target_minimap` | 离屏画布与实时小地图 | `make-render-target`、`render-target-texture/size`、`camera-2d-set-render-target!`、双通道离屏渲染 |
+| `examples/2d_collision_sandbox` | 2D 碰撞检测交互沙盒 | `rect` 访问器、`point-in-rect/circle/polygon?`、`rect-overlaps?`、`rect-intersection`、`circle-overlaps?`、`circle-rect-overlaps?`、`segment-intersects?`、`ray-rect-hit` |
+| `examples/2d_shader_effects` | 自定义 GLSL 2D 材质滤镜 | `load-material`、`material-set-uniform-f32/vec2/vec3/vec4!`、`material-set-texture!`、`with-material` |
+| `examples/2d_particles_and_easing` | 粒子发射器与缓动曲线实验室 | `rand-seed!`、`rand-f32/range/int/bool/choose`、`smoothstep`、`ease-in-quad`、`ease-out-quad`、`ease-in-out-cubic`、`lerp`、`clamp` |
+| `examples/2d_input_text_and_window` | 输入、文本、窗口与音频监视器 | 实时打字（`get-char-pressed`）、`get-last-key-pressed`、`draw-text-ex`、`draw-multiline-text(-ex)`、`measure-text(-ex)`、`screen-dpi-scale`、`audio-enabled?`、`state-try-get/remove!` |
+| `examples/2d_arcade_breakout` | 多文件 2D 街机打砖块游戏 | `require`/`provide` 多文件组织、圆角砖块、碰撞反弹、缓动震屏、跨热重载保分 |
+
+运行任意示例只需执行：
+```bash
+cargo run --release -- examples/<示例目录名>
+```
+
 ---
 
 ## 文档导航
