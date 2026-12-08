@@ -1,8 +1,10 @@
 pub mod camera;
+pub mod collision2d;
 pub mod color;
 pub mod input;
 pub mod math;
 pub mod models3d;
+pub mod random;
 pub mod shapes2d;
 pub mod text;
 pub mod texture;
