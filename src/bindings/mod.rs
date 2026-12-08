@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod camera;
 pub mod collision2d;
+pub mod collision3d;
 pub mod color;
 pub mod input;
 pub mod material;

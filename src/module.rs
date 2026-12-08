@@ -10,6 +10,7 @@ pub fn build_macroquad_module(persist: &PersistStore) -> BuiltInModule {
     types::register_types(&mut module);
     bindings::math::register(&mut module);
     bindings::collision2d::register(&mut module);
+    bindings::collision3d::register(&mut module);
     bindings::random::register(&mut module);
     bindings::color::register(&mut module);
     bindings::shapes2d::register(&mut module);
