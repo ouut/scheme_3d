@@ -1,3 +1,4 @@
+pub mod assets;
 pub mod engine;
 pub mod loader;
 pub mod persist;

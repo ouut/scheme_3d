@@ -8,4 +8,7 @@ pub use runtime::{
     FrameErrorState, ModuleBuilder, PersistStore, PersistValue, ReloadStatus, RuntimeConfig,
     ScriptHost, ScriptWatcher,
 };
-pub use types::{MqCamera2D, MqCamera3D, MqColor, MqProjection, MqVec2, MqVec3};
+pub use types::{
+    MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial, MqProjection, MqRect, MqRenderTarget,
+    MqTexture, MqVec2, MqVec3,
+};
