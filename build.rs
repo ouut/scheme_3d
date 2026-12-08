@@ -51,27 +51,36 @@ fn collect_files(root: &Path, dir: &Path, scm: &mut Vec<(String, PathBuf)>, asse
 fn main() {
     println!("cargo:rerun-if-env-changed=SCHEME3D_WASM_PROJECT");
 
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let project_rel = env::var("SCHEME3D_WASM_PROJECT")
+    let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let explicit_project = env::var("SCHEME3D_WASM_PROJECT")
         .ok()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "examples/2d_engine".to_string());
+        .filter(|s| !s.trim().is_empty());
+    let should_bundle = target_arch == "wasm32" || explicit_project.is_some();
 
-    let project_dir = {
-        let p = PathBuf::from(&project_rel);
-        if p.is_absolute() {
-            p
-        } else {
-            manifest_dir.join(p)
-        }
+    let project_rel = if should_bundle {
+        explicit_project.unwrap_or_else(|| "examples/2d_engine".to_string())
+    } else {
+        String::new()
     };
 
     let mut scm_files = Vec::new();
     let mut asset_files = Vec::new();
 
-    if project_dir.is_dir() {
-        println!("cargo:rerun-if-changed={}", project_dir.display());
-        collect_files(&project_dir, &project_dir, &mut scm_files, &mut asset_files);
+    if should_bundle {
+        let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+        let project_dir = {
+            let p = PathBuf::from(&project_rel);
+            if p.is_absolute() {
+                p
+            } else {
+                manifest_dir.join(p)
+            }
+        };
+
+        if project_dir.is_dir() {
+            println!("cargo:rerun-if-changed={}", project_dir.display());
+            collect_files(&project_dir, &project_dir, &mut scm_files, &mut asset_files);
+        }
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());

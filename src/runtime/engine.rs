@@ -222,6 +222,24 @@ impl ScriptHost {
         }
     }
 
+    pub fn call_optional(
+        &mut self,
+        name: &str,
+        args: Vec<SteelVal>,
+    ) -> Result<Option<SteelVal>, String> {
+        if !self.engine.global_exists(name) {
+            return Ok(None);
+        }
+        self.engine
+            .call_function_by_name_with_args(name, args)
+            .map(Some)
+            .map_err(|e| format_engine_error(&self.engine, e))
+    }
+
+    pub fn shutdown(&mut self) -> Result<(), String> {
+        self.call_optional("on-shutdown", vec![]).map(|_| ())
+    }
+
     pub fn persist_store(&self) -> &PersistStore {
         &self.persist
     }
@@ -467,5 +485,38 @@ mod tests {
         assert_eq!(host.try_reload(), ReloadStatus::Reloaded);
         assert_eq!(host.update_with_result(0.016).unwrap(), SteelVal::BoolV(false));
         assert_eq!(ticks.load(Ordering::Relaxed), 4);
+    }
+
+    #[test]
+    fn test_call_optional_and_shutdown() {
+        let proj = TempProject::new();
+        proj.write(
+            "main.scm",
+            r#"
+            (define (on-shutdown)
+              (state-set! 'closed #t))
+            (define (double x)
+              (* x 2))
+            "#,
+        );
+
+        let mut host = ScriptHost::load(
+            RuntimeConfig::new(proj.0.clone()).with_watch(false),
+            include_str!("../../scheme/prelude.scm"),
+            build_macroquad_module,
+        )
+        .unwrap();
+
+        assert_eq!(host.call_optional("missing-fn", vec![]).unwrap(), None);
+        assert_eq!(
+            host.call_optional("double", vec![SteelVal::IntV(21)])
+                .unwrap(),
+            Some(SteelVal::IntV(42))
+        );
+        host.shutdown().unwrap();
+        assert_eq!(
+            host.persist_store().get("closed"),
+            Some(crate::runtime::PersistValue::Bool(true))
+        );
     }
 }
