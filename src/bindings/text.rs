@@ -42,26 +42,24 @@ pub fn register(module: &mut BuiltInModule) {
     module
         .register_fn("load-ttf-font", |path: SteelVal| -> Result<SteelVal> {
             let raw_path = steel_to_symbol_or_str(&path)?;
-            let resolved = assets::resolve_asset_path(&raw_path);
-            let canonical = std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+            let (bytes, cache_key) = assets::read_asset_bytes(&raw_path).map_err(|e| {
+                steel::SteelErr::new(
+                    steel::rerrs::ErrorKind::Io,
+                    format!("load-ttf-font: {e}"),
+                )
+            })?;
 
-            if let Some(id) = assets::cached_font_id(&canonical) {
+            if let Some(id) = assets::cached_font_id(&cache_key) {
                 return MqFont(id).into_steelval();
             }
 
-            let bytes = std::fs::read(&resolved).map_err(|e| {
-                steel::SteelErr::new(
-                    steel::rerrs::ErrorKind::Io,
-                    format!("load-ttf-font: failed to read {:?}: {}", resolved, e),
-                )
-            })?;
             let font = load_ttf_font_from_bytes(&bytes).map_err(|e| {
                 steel::SteelErr::new(
                     steel::rerrs::ErrorKind::Generic,
-                    format!("load-ttf-font: failed to parse {:?}: {}", resolved, e),
+                    format!("load-ttf-font: failed to parse {:?}: {}", raw_path, e),
                 )
             })?;
-            let id = assets::insert_font(font, Some(canonical));
+            let id = assets::insert_font(font, Some(cache_key));
             MqFont(id).into_steelval()
         })
         .register_fn("unload-font!", |font: SteelVal| -> Result<bool> {

@@ -1,0 +1,104 @@
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const ASSET_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "bmp", "gif", "ttf", "otf", "wav", "ogg", "glsl", "vert", "frag",
+];
+
+fn collect_files(root: &Path, dir: &Path, scm: &mut Vec<(String, PathBuf)>, assets: &mut Vec<(String, PathBuf)>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    paths.sort();
+
+    for path in paths {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        if path.is_dir() {
+            println!("cargo:rerun-if-changed={}", path.display());
+            collect_files(root, &path, scm, assets);
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(root) else {
+            continue;
+        };
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
+
+        match ext.as_deref() {
+            Some("scm") => {
+                println!("cargo:rerun-if-changed={}", path.display());
+                scm.push((rel_str, path));
+            }
+            Some(e) if ASSET_EXTENSIONS.contains(&e) => {
+                println!("cargo:rerun-if-changed={}", path.display());
+                assets.push((rel_str, path));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn main() {
+    println!("cargo:rerun-if-env-changed=SCHEME3D_WASM_PROJECT");
+
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let project_rel = env::var("SCHEME3D_WASM_PROJECT")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "examples/engine_2d".to_string());
+
+    let project_dir = {
+        let p = PathBuf::from(&project_rel);
+        if p.is_absolute() {
+            p
+        } else {
+            manifest_dir.join(p)
+        }
+    };
+
+    let mut scm_files = Vec::new();
+    let mut asset_files = Vec::new();
+
+    if project_dir.is_dir() {
+        println!("cargo:rerun-if-changed={}", project_dir.display());
+        collect_files(&project_dir, &project_dir, &mut scm_files, &mut asset_files);
+    }
+
+    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+    let out_file = out_dir.join("wasm_bundle.rs");
+
+    let mut code = String::new();
+    code.push_str(&format!(
+        "pub const BUNDLED_PROJECT_NAME: &str = {:?};\n",
+        project_rel
+    ));
+
+    code.push_str("pub const EMBEDDED_SCM_FILES: &[(&str, &str)] = &[\n");
+    for (rel, abs) in &scm_files {
+        let abs_str = abs.to_string_lossy().replace('\\', "/");
+        code.push_str(&format!("    ({:?}, include_str!({:?})),\n", rel, abs_str));
+    }
+    code.push_str("];\n");
+
+    code.push_str("pub const EMBEDDED_ASSET_FILES: &[(&str, &[u8])] = &[\n");
+    for (rel, abs) in &asset_files {
+        let abs_str = abs.to_string_lossy().replace('\\', "/");
+        code.push_str(&format!(
+            "    ({:?}, include_bytes!({:?})),\n",
+            rel, abs_str
+        ));
+    }
+    code.push_str("];\n");
+
+    fs::write(&out_file, code).expect("failed to write wasm_bundle.rs");
+}
