@@ -4,7 +4,12 @@
          with-camera-2d
          with-transform
          with-scissor
-         with-material)
+         with-material
+         sprite-sheet-rect
+         smoothstep
+         ease-in-quad
+         ease-out-quad
+         ease-in-out-cubic)
 
 (define (with-camera-3d cam thunk)
   (push-camera-state)
@@ -62,3 +67,26 @@
                    (thunk)))])
     (use-default-material)
     result))
+
+;; Computes source rectangle (MqRect) for a sprite sheet tile at (col, row).
+(define (sprite-sheet-rect col row tile-w tile-h)
+  (rect (* col tile-w) (* row tile-h) tile-w tile-h))
+
+;; Smoothstep and common 2D tween easing curves (t in [0.0, 1.0]).
+(define (smoothstep edge0 edge1 x)
+  (let ([t (clamp (/ (- x edge0) (- edge1 edge0)) 0.0 1.0)])
+    (* t t (- 3.0 (* 2.0 t)))))
+
+(define (ease-in-quad t)
+  (let ([x (clamp t 0.0 1.0)])
+    (* x x)))
+
+(define (ease-out-quad t)
+  (let ([x (clamp t 0.0 1.0)])
+    (- 1.0 (* (- 1.0 x) (- 1.0 x)))))
+
+(define (ease-in-out-cubic t)
+  (let ([x (clamp t 0.0 1.0)])
+    (if (< x 0.5)
+        (* 4.0 x x x)
+        (- 1.0 (* 0.5 (expt (+ (* -2.0 x) 2.0) 3.0))))))
