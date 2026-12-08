@@ -20,6 +20,7 @@ pub fn build_macroquad_module(persist: &PersistStore) -> BuiltInModule {
     bindings::audio::register(&mut module);
     bindings::camera::register(&mut module);
     bindings::models3d::register(&mut module);
+    bindings::mesh3d::register(&mut module);
     bindings::input::register(&mut module);
     bindings::text::register(&mut module);
     bindings::window::register(&mut module);
