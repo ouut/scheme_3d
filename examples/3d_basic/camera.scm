@@ -1,4 +1,4 @@
-;; examples/basic_3d/camera.scm
+;; examples/3d_basic/camera.scm
 ;; Orbit + zoom 3D camera controller module
 
 (require-builtin macroquad)

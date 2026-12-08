@@ -59,9 +59,9 @@ scheme_3d/
 │       ├── watcher.rs               # 桌面端文件监听与防抖 [Agent 4]
 │       └── engine.rs                # 双缓冲 SteelEngine 包装与回调调度 [Agent 4]
 ├── examples/
-│   ├── hello_2d/
+│   ├── 2d_hello/
 │   │   └── main.scm                 # 2D 基础示例 [Agent 6]
-│   └── basic_3d/
+│   └── 3d_basic/
 │       ├── main.scm                 # 3D 多文件入口 [Agent 6]
 │       ├── camera.scm               # 相机控制模块 (provide/require) [Agent 6]
 │       └── scene.scm                # 3D 场景模块 (provide/require) [Agent 6]
@@ -238,10 +238,10 @@ WASM 打包与 JS Shim          Audio / 纹理 / Mesh / Shader
 
 #### Agent 6：Scheme 示例工程与使用文档工程师
 - **前置依赖**：Phase 1 API 定稿（可与 Agent 5 尾声并行）
-- **独占修改范围**：`examples/hello_2d/*`、`examples/basic_3d/*`、`README.md`
+- **独占修改范围**：`examples/2d_hello/*`、`examples/3d_basic/*`、`README.md`
 - **核心任务**：
-  1. `examples/hello_2d/main.scm`：最简 2D 动画与鼠标交互示例。
-  2. `examples/basic_3d/`：演示多文件组织与热重载工作流：
+  1. `examples/2d_hello/main.scm`：最简 2D 动画与鼠标交互示例。
+  2. `examples/3d_basic/`：演示多文件组织与热重载工作流：
      - `camera.scm`：封装 WASD + 鼠标右键/锁定视角的 3D 自由相机（`provide` 更新与获取相机接口）。
      - `scene.scm`：绘制 3D 网格地面、旋转立方体、球体、圆柱与 3D 线段。
      - `main.scm`：组合 `camera.scm` 与 `scene.scm`，使用 `state-get`/`state-set!` 保存相机位置以支持热重载不断点，并在 `with-camera-3d` 后绘制 2D FPS/操作提示 HUD。
@@ -252,7 +252,7 @@ WASM 打包与 JS Shim          Audio / 纹理 / Mesh / Shader
 - **独占修改范围**：`tests/integration_vm.rs`
 - **核心任务**：
   1. 运行全量 `cargo test`、`cargo clippy --all-targets -- -D warnings`。
-  2. 在无头环境下通过 `Engine` 执行 `examples/hello_2d/main.scm` 与 `examples/basic_3d/main.scm` 的静态检查/加载路径测试（模拟调用注册符号检查 `update`/`draw` 定义完整性，确认不存在未绑定符号或跨模块 `require` 失败）。
+  2. 在无头环境下通过 `Engine` 执行 `examples/2d_hello/main.scm` 与 `examples/3d_basic/main.scm` 的静态检查/加载路径测试（模拟调用注册符号检查 `update`/`draw` 定义完整性，确认不存在未绑定符号或跨模块 `require` 失败）。
   3. 检查 `#[cfg(target_arch = "wasm32")]` 隔离边界是否干净（不让 `notify` / `std::fs` 泄漏到共享核心模块）。
 
 ---
@@ -281,8 +281,8 @@ WASM 打包与 JS Shim          Audio / 纹理 / Mesh / Shader
 3. **Phase 2 集成期**：Agent 5 统一接线，Agent 6 提供真实 Scheme 场景压测 API 易用性（发现不顺手的函数名或参数顺序及时微调），Agent 7 输出最终测试报告。
 4. **交付标准**：
    - `cargo test` 全绿，`cargo clippy` 无严重警告；
-   - 运行 `cargo run -- examples/basic_3d` 能弹出 3D 窗口、流畅控制相机、显示 2D HUD；
-   - 修改 `examples/basic_3d/scene.scm` 保存后窗口实时刷新且相机位置不丢失；
+   - 运行 `cargo run -- examples/3d_basic` 能弹出 3D 窗口、流畅控制相机、显示 2D HUD；
+   - 修改 `examples/3d_basic/scene.scm` 保存后窗口实时刷新且相机位置不丢失；
    - 故意在 `.scm` 中引入语法错误保存后，终端打印错误日志但窗口不崩溃，改回正确后自动恢复。
 
 ---
@@ -293,7 +293,7 @@ WASM 打包与 JS Shim          Audio / 纹理 / Mesh / Shader
 | :--- | :--- | :--- |
 | **Phase 0（底座与类型契约）** | ✅ 已完成 | `types.rs`、`module.rs`、`runtime/mod.rs` 及跨热重载 `PersistStore` |
 | **Phase 1（基础绑定与热重载运行时）** | ✅ 已完成 | 数学/颜色/2D 基础图形/2D&3D 相机/3D 基础几何体/输入/文本/窗口/热重载 |
-| **Phase 2（CLI 宿主、示例与自动化测试）** | ✅ 已完成 | `examples/hello_2d`、`examples/basic_3d`、无头集成测试与文档 |
+| **Phase 2（CLI 宿主、示例与自动化测试）** | ✅ 已完成 | `examples/2d_hello`、`examples/3d_basic`、无头集成测试与文档 |
 | **v0.2.0 完整 2D 引擎核心** | ✅ 已完成 | 完整 2D 矢量图元、2D 变换栈与裁剪、宿主 `AssetRegistry`、`Texture2D` 精灵图集、离屏 `RenderTarget`、自定义 TTF 字体、2D 碰撞与射线检测、可复现随机数、GLSL `Material`、可选 `--features audio`、12 个 2D 示例 |
 | **Phase 3 — Agent 8（WASM 浏览器打包）** | ✅ 已完成 | `build.rs` 编译期 `.scm` 与静态资产（含 `.obj`）嵌入、`loader.rs` 虚拟模块解析、`web/index.html` + `web/mq_js_bundle.js` + `web/wbindgen_shim.js`、`scripts/build_wasm.sh` |
-| **Phase 3 — Agent 9（v0.3.0 完整轻量 3D 核心）** | ✅ 已完成 | 3D 变换栈、`draw-*-textured` 贴图图元、圆锥与仿射体、`MqMesh` 自定义网格与 `.obj` 模型加载、程序化圆环与高度图地形、`load-material-ex` 管线参数与内置 Blinn-Phong 3D 光照、3D 离屏画布、3D 鼠标射线拾取与 3D 碰撞检测、5 个 3D 专题示例 |
+| **Phase 3 — Agent 9（v0.3.0 完整轻量 3D 核心）** | ✅ 已完成 | 3D 变换栈、`draw-*-textured` 贴图图元、圆锥与仿射体、`MqMesh` 自定义网格与 `.obj` 模型加载、程序化圆环与高度图地形、`load-material-ex` 管线参数与内置 Blinn-Phong 3D 光照、3D 离屏画布、3D 鼠标射线拾取与 3D 碰撞检测、11 个 `3d_*` 示例 |

@@ -55,7 +55,7 @@ fn main() {
     let project_rel = env::var("SCHEME3D_WASM_PROJECT")
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "examples/engine_2d".to_string());
+        .unwrap_or_else(|| "examples/2d_engine".to_string());
 
     let project_dir = {
         let p = PathBuf::from(&project_rel);

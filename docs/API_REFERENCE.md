@@ -108,8 +108,8 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 
 | 参数 / 选项 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `[SCRIPT_DIR]` | `examples/basic_3d` | 包含入口文件 `main.scm` 的脚本文件夹路径 |
-| `-t, --title <TITLE>` | `"Scheme 3D"` | 窗口标题 |
+| `[SCRIPT_DIR]` | `.`（如 `examples/3d_basic`） | 包含入口文件 `main.scm` 的脚本文件夹路径 |
+| `-t, --title <TITLE>` | `"scheme_3d"` | 窗口标题 |
 | `-W, --width <WIDTH>` | `1280` | 初始窗口宽度（像素） |
 | `-H, --height <HEIGHT>` | `720` | 初始窗口高度（像素） |
 | `--msaa <SAMPLES>` | `4` | MSAA 多重采样抗锯齿采样数 |
@@ -126,7 +126,7 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 - **键名类型 (`key`)**：接受符号（如 `'yaw`）或字符串（如 `"yaw"`）。
 - **支持持久化的值类型 (`val`)**：
   - 基础标量：`bool` (`#t`/`#f`)、`int`、`float`、`string`、`symbol`
-  - 原生图形与资源句柄类型：`MqVec2`、`MqVec3`、`MqColor`、`MqRect`、`MqTexture`、`MqRenderTarget`、`MqFont`、`MqMaterial`、`MqCamera2D`、`MqCamera3D`
+  - 原生图形与资源句柄类型：`MqVec2`、`MqVec3`、`MqColor`、`MqRect`、`MqTexture`、`MqRenderTarget`、`MqFont`、`MqMaterial`、`MqMesh`、`MqCamera2D`、`MqCamera3D`
   - 复合容器：任意嵌套的上述类型列表 `list`、向量 `vector` 或哈希表 `hash`
 
 ### 函数列表
@@ -526,7 +526,7 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 
 `scheme_3d` 支持通过 `build.rs` 与 `scripts/build_wasm.sh` 将任意 Scheme 项目目录编译打包为纯静态 WebAssembly 网页：
 
-- **构建脚本**：`./scripts/build_wasm.sh [SCRIPT_DIR] [OUT_DIR]`（默认打包 `examples/engine_2d` 至 `dist/wasm`）
+- **构建脚本**：`./scripts/build_wasm.sh [SCRIPT_DIR] [OUT_DIR]`（默认打包 `examples/2d_engine` 至 `dist/wasm`）
 - **环境变量**：
   - `SCHEME3D_WASM_PROJECT`：指定编译期递归嵌入的 Scheme 项目目录（包含所有 `.scm` 多文件模块及 `.png`/`.jpg`/`.jpeg`/`.bmp`/`.gif`/`.ttf`/`.otf`/`.wav`/`.ogg`/`.glsl`/`.vert`/`.frag` 资产）
   - `SCHEME3D_WASM_PROFILE`：设为 `release`（默认）或 `debug`
