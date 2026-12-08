@@ -6,7 +6,8 @@ description = "Macroquad 2D/3D graphics and input bindings for Steel Scheme"
 license = "MIT OR Apache-2.0"
 
 [features]
-default = []
+default = ["cli"]
+cli = ["dep:clap"]
 audio = ["macroquad/audio"]
 
 [dependencies]
@@ -15,8 +16,13 @@ steel-core = "0.8.3"
 steel-derive = "0.8.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 notify = "6"
+
+[[bin]]
+name = "scheme_3d"
+path = "src/main.rs"
+required-features = ["cli"]
 
 [profile.dev.package."*"]
 opt-level = 3

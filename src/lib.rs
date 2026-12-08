@@ -5,8 +5,8 @@ pub mod types;
 
 pub use module::{build_macroquad_module, PRELUDE_SCM};
 pub use runtime::{
-    FrameErrorState, ModuleBuilder, PersistStore, PersistValue, ReloadStatus, RuntimeConfig,
-    ScriptHost, ScriptWatcher,
+    FrameErrorState, HostExtension, ModuleBuilder, PersistStore, PersistValue, ReloadStatus,
+    RuntimeConfig, ScriptHost, ScriptWatcher,
 };
 pub use types::{
     MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial, MqMesh, MqProjection, MqRect,
