@@ -3,7 +3,8 @@ use steel::{SteelErr, SteelVal};
 
 use crate::runtime::loader::{load_project_sources, MapSourceModuleResolver};
 use crate::runtime::{
-    FrameErrorState, ModuleBuilder, PersistStore, ReloadStatus, RuntimeConfig, ScriptWatcher,
+    FrameErrorState, HostExtension, ModuleBuilder, PersistStore, ReloadStatus, RuntimeConfig,
+    ScriptWatcher,
 };
 
 pub struct ScriptHost {
@@ -11,6 +12,7 @@ pub struct ScriptHost {
     persist: PersistStore,
     prelude_scm: String,
     module_builder: ModuleBuilder,
+    extensions: Vec<Box<dyn HostExtension>>,
     engine: Engine,
     error_state: FrameErrorState,
     last_reload_error: Option<String>,
@@ -28,14 +30,31 @@ impl ScriptHost {
         prelude_scm: impl Into<String>,
         module_builder: ModuleBuilder,
     ) -> Result<Self, String> {
+        Self::load_with_extensions(config, prelude_scm, module_builder, Vec::new())
+    }
+
+    pub fn load_with_extensions(
+        config: RuntimeConfig,
+        prelude_scm: impl Into<String>,
+        module_builder: ModuleBuilder,
+        extensions: Vec<Box<dyn HostExtension>>,
+    ) -> Result<Self, String> {
         let prelude_scm = prelude_scm.into();
         let persist = PersistStore::new();
-        let engine = Self::build_candidate_engine(&config, &persist, &prelude_scm, module_builder, false)?;
+        let engine = Self::build_candidate_engine(
+            &config,
+            &persist,
+            &prelude_scm,
+            module_builder,
+            &extensions,
+            false,
+        )?;
         Ok(Self {
             config,
             persist,
             prelude_scm,
             module_builder,
+            extensions,
             engine,
             error_state: FrameErrorState::default(),
             last_reload_error: None,
@@ -48,6 +67,7 @@ impl ScriptHost {
         persist: &PersistStore,
         prelude_scm: &str,
         module_builder: ModuleBuilder,
+        extensions: &[Box<dyn HostExtension>],
         is_reload: bool,
     ) -> Result<Engine, String> {
         let sources = load_project_sources(&config.script_dir, &config.entry_file)?;
@@ -71,11 +91,21 @@ impl ScriptHost {
             engine.register_steel_module("scheme3d/prelude".to_string(), prelude_scm.to_owned());
         }
 
-        let bootstrap = if has_prelude {
-            "(require-builtin macroquad)\n(require \"scheme3d/prelude\")"
+        let mut bootstrap = if has_prelude {
+            "(require-builtin macroquad)\n(require \"scheme3d/prelude\")".to_string()
         } else {
-            "(require-builtin macroquad)"
+            "(require-builtin macroquad)".to_string()
         };
+
+        for ext in extensions {
+            ext.register(&mut engine, persist)?;
+            if let Some(code) = ext.bootstrap_code() {
+                if !code.trim().is_empty() {
+                    bootstrap.push('\n');
+                    bootstrap.push_str(&code);
+                }
+            }
+        }
 
         engine
             .compile_and_run_raw_program(bootstrap)
@@ -106,6 +136,7 @@ impl ScriptHost {
             &self.persist,
             &self.prelude_scm,
             self.module_builder,
+            &self.extensions,
             true,
         ) {
             Ok(new_engine) => {
@@ -139,19 +170,19 @@ impl ScriptHost {
         }
     }
 
-    pub fn update(&mut self, dt: f32) -> Result<(), String> {
+    pub fn update_with_result(&mut self, dt: f32) -> Result<SteelVal, String> {
         if !self.engine.global_exists("update") {
             self.error_state.clear_update();
-            return Ok(());
+            return Ok(SteelVal::Void);
         }
 
         match self
             .engine
             .call_function_by_name_with_args("update", vec![SteelVal::NumV(dt as f64)])
         {
-            Ok(_) => {
+            Ok(val) => {
                 self.error_state.clear_update();
-                Ok(())
+                Ok(val)
             }
             Err(e) => {
                 let msg = format_engine_error(&self.engine, e);
@@ -161,6 +192,10 @@ impl ScriptHost {
                 Err(msg)
             }
         }
+    }
+
+    pub fn update(&mut self, dt: f32) -> Result<(), String> {
+        self.update_with_result(dt).map(|_| ())
     }
 
     pub fn draw(&mut self) -> Result<(), String> {
@@ -356,5 +391,81 @@ mod tests {
                 .unwrap()[0],
             SteelVal::NumV(105.0)
         );
+    }
+
+    #[test]
+    fn test_host_extensions_persist_across_hot_reload_and_update_result() {
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::Arc;
+        use steel::steel_vm::builtin::BuiltInModule;
+        use steel::steel_vm::register_fn::RegisterFn;
+
+        struct MockNetExtension {
+            ticks: Arc<AtomicUsize>,
+        }
+
+        impl HostExtension for MockNetExtension {
+            fn register(&self, engine: &mut Engine, _persist: &PersistStore) -> Result<(), String> {
+                let mut m = BuiltInModule::new("mock-net");
+                let ticks = Arc::clone(&self.ticks);
+                m.register_fn("mock-net-tick!", move || -> isize {
+                    (ticks.fetch_add(1, Ordering::Relaxed) + 1) as isize
+                });
+                engine.register_module(m);
+                engine.register_steel_module(
+                    "mock-net/prelude".to_string(),
+                    "(require-builtin mock-net)\n(provide mock-net-double-tick!)\n(define (mock-net-double-tick!) (+ (mock-net-tick!) (mock-net-tick!)))".to_string(),
+                );
+                Ok(())
+            }
+
+            fn bootstrap_code(&self) -> Option<String> {
+                Some("(require-builtin mock-net)\n(require \"mock-net/prelude\")".to_string())
+            }
+        }
+
+        let proj = TempProject::new();
+        proj.write(
+            "client.scm",
+            r#"
+            (define (update dt)
+              (let ([n (mock-net-tick!)])
+                (if (>= n 2) 'stop #t)))
+            "#,
+        );
+
+        let ticks = Arc::new(AtomicUsize::new(0));
+        let cfg = RuntimeConfig::new(proj.0.clone())
+            .with_entry_file("client.scm")
+            .with_watch(false);
+        let mut host = ScriptHost::load_with_extensions(
+            cfg,
+            include_str!("../../scheme/prelude.scm"),
+            build_macroquad_module,
+            vec![Box::new(MockNetExtension {
+                ticks: Arc::clone(&ticks),
+            })],
+        )
+        .unwrap();
+
+        assert_eq!(host.update_with_result(0.016).unwrap(), SteelVal::BoolV(true));
+        assert_eq!(
+            host.update_with_result(0.016).unwrap(),
+            SteelVal::SymbolV("stop".into())
+        );
+        assert_eq!(ticks.load(Ordering::Relaxed), 2);
+
+        // Hot-reload client.scm using extension's prelude helper and returning #f
+        proj.write(
+            "client.scm",
+            r#"
+            (define (update dt)
+              (mock-net-double-tick!)
+              #f)
+            "#,
+        );
+        assert_eq!(host.try_reload(), ReloadStatus::Reloaded);
+        assert_eq!(host.update_with_result(0.016).unwrap(), SteelVal::BoolV(false));
+        assert_eq!(ticks.load(Ordering::Relaxed), 4);
     }
 }
