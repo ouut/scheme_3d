@@ -3,6 +3,10 @@ use std::path::{Path, PathBuf};
 
 use steel::compiler::modules::SourceModuleResolver;
 
+pub mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/wasm_bundle.rs"));
+}
+
 #[derive(Clone, Debug)]
 pub struct ProjectSources {
     pub root_dir: PathBuf,
@@ -29,16 +33,63 @@ impl MapSourceModuleResolver {
 impl SourceModuleResolver for MapSourceModuleResolver {
     fn resolve(&self, key: &str) -> Option<String> {
         let norm = Self::normalize_key(key);
+        let with_ext = format!("{norm}.scm");
         self.modules
             .get(key)
             .or_else(|| self.modules.get(norm))
+            .or_else(|| self.modules.get(&with_ext))
             .cloned()
     }
 
     fn exists(&self, key: &str) -> bool {
         let norm = Self::normalize_key(key);
-        self.modules.contains_key(key) || self.modules.contains_key(norm)
+        let with_ext = format!("{norm}.scm");
+        self.modules.contains_key(key)
+            || self.modules.contains_key(norm)
+            || self.modules.contains_key(&with_ext)
     }
+}
+
+/// Looks up an embedded static asset bundled at compile time via `SCHEME3D_WASM_PROJECT`.
+pub fn embedded_asset_bytes(raw_path: &str) -> Option<&'static [u8]> {
+    let norm = raw_path.replace('\\', "/");
+    let stripped = norm.strip_prefix("./").unwrap_or(&norm);
+    embedded::EMBEDDED_ASSET_FILES
+        .iter()
+        .find(|(k, _)| *k == stripped || *k == norm)
+        .map(|(_, bytes)| *bytes)
+}
+
+/// Loads `ProjectSources` from the compile-time embedded Scheme bundle.
+pub fn load_embedded_project_sources(entry_file: &str) -> Result<ProjectSources, String> {
+    let norm_entry = entry_file.strip_prefix("./").unwrap_or(entry_file);
+    let mut entry_source = None;
+    let mut virtual_modules = HashMap::new();
+
+    for &(rel_path, src) in embedded::EMBEDDED_SCM_FILES {
+        if rel_path == norm_entry {
+            entry_source = Some(src.to_string());
+        }
+        virtual_modules.insert(rel_path.to_string(), src.to_string());
+        if let Some(stem) = rel_path.strip_suffix(".scm") {
+            virtual_modules.insert(stem.to_string(), src.to_string());
+        }
+    }
+
+    let entry_source = entry_source.ok_or_else(|| {
+        format!(
+            "Embedded WASM bundle ({}) is missing entry script '{}'",
+            embedded::BUNDLED_PROJECT_NAME,
+            norm_entry
+        )
+    })?;
+
+    Ok(ProjectSources {
+        root_dir: PathBuf::from(embedded::BUNDLED_PROJECT_NAME),
+        entry_path: PathBuf::from(norm_entry),
+        entry_source,
+        virtual_modules,
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -66,9 +117,21 @@ pub fn load_project_sources(script_dir: &Path, entry_file: &str) -> Result<Proje
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn load_project_sources(script_dir: &Path, entry_file: &str) -> Result<ProjectSources, String> {
-    Err(format!(
-        "WASM virtual script loading for {:?}/{} is planned for Phase 3",
-        script_dir, entry_file
-    ))
+pub fn load_project_sources(_script_dir: &Path, entry_file: &str) -> Result<ProjectSources, String> {
+    load_embedded_project_sources(entry_file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_embedded_wasm_bundle_loads_main_scm() {
+        let sources = load_embedded_project_sources("main.scm").unwrap();
+        assert!(!sources.entry_source.is_empty());
+        assert!(sources.virtual_modules.contains_key("main.scm"));
+        let resolver = MapSourceModuleResolver::new(sources.virtual_modules);
+        assert!(resolver.exists("main.scm"));
+        assert!(resolver.exists("main"));
+    }
 }

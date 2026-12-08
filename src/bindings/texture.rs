@@ -55,27 +55,25 @@ pub fn register(module: &mut BuiltInModule) {
     module
         .register_fn("load-texture", |path: SteelVal| -> Result<SteelVal> {
             let raw_path = steel_to_symbol_or_str(&path)?;
-            let resolved = assets::resolve_asset_path(&raw_path);
-            let canonical = std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+            let (bytes, cache_key) = assets::read_asset_bytes(&raw_path).map_err(|e| {
+                steel::SteelErr::new(
+                    steel::rerrs::ErrorKind::Io,
+                    format!("load-texture: {e}"),
+                )
+            })?;
 
-            if let Some(id) = assets::cached_texture_id(&canonical) {
+            if let Some(id) = assets::cached_texture_id(&cache_key) {
                 return MqTexture(id).into_steelval();
             }
 
-            let bytes = std::fs::read(&resolved).map_err(|e| {
-                steel::SteelErr::new(
-                    steel::rerrs::ErrorKind::Io,
-                    format!("load-texture: failed to read {:?}: {}", resolved, e),
-                )
-            })?;
             let img = Image::from_file_with_format(&bytes, None).map_err(|e| {
                 steel::SteelErr::new(
                     steel::rerrs::ErrorKind::Generic,
-                    format!("load-texture: failed to decode {:?}: {}", resolved, e),
+                    format!("load-texture: failed to decode {:?}: {}", raw_path, e),
                 )
             })?;
             let tex = Texture2D::from_image(&img);
-            let id = assets::insert_texture(tex, Some(canonical));
+            let id = assets::insert_texture(tex, Some(cache_key));
             MqTexture(id).into_steelval()
         })
         .register_fn(
