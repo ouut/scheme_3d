@@ -15,8 +15,8 @@ use scheme_3d::types::{
     steel_to_bool, steel_to_color, steel_to_f32, steel_to_i32, steel_to_optional_f32,
     steel_to_optional_rect, steel_to_optional_vec2, steel_to_symbol_or_str, steel_to_u32,
     steel_to_u8, steel_to_usize, steel_to_vec2, steel_to_vec2_list, steel_to_vec3,
-    vec2_into_steelval, IntoSteelVal, MqCamera2D, MqCamera3D, MqMaterial, MqRenderTarget,
-    MqTexture,
+    vec2_into_steelval, vec3_into_steelval, IntoSteelVal, MqCamera2D, MqCamera3D, MqMaterial,
+    MqMesh, MqRenderTarget, MqTexture,
 };
 use scheme_3d::{build_macroquad_module, PRELUDE_SCM};
 use steel::rvals::{AsRefSteelVal, Result as SteelResult, SteelVal};
@@ -1035,7 +1035,257 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
         vec2_into_steelval(Vec2::new(0.0, 0.0))
     });
 
+    // --- Extended 3D transforms, primitives, meshes, lighting, and ray projection ---
+    m.register_fn("push-transform-3d", || {
+        TRANSFORM_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+    });
+    m.register_fn("pop-transform-3d", || {
+        TRANSFORM_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+    });
+    m.register_fn("reset-transform-3d", || {
+        TRANSFORM_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+    });
+    m.register_fn(
+        "translate-3d",
+        |x: SteelVal, y: SteelVal, z: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_f32(&x)?, steel_to_f32(&y)?, steel_to_f32(&z)?);
+            Ok(())
+        },
+    );
+    m.register_fn("rotate-x", |r: SteelVal| -> SteelResult<()> {
+        let _ = steel_to_f32(&r)?;
+        Ok(())
+    });
+    m.register_fn("rotate-y", |r: SteelVal| -> SteelResult<()> {
+        let _ = steel_to_f32(&r)?;
+        Ok(())
+    });
+    m.register_fn("rotate-z", |r: SteelVal| -> SteelResult<()> {
+        let _ = steel_to_f32(&r)?;
+        Ok(())
+    });
+    m.register_fn(
+        "rotate-axis-angle",
+        |a: SteelVal, r: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_vec3(&a)?, steel_to_f32(&r)?);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "scale-3d",
+        |x: SteelVal, y: SteelVal, z: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_f32(&x)?, steel_to_f32(&y)?, steel_to_f32(&z)?);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-cube-textured",
+        |p: SteelVal, s: SteelVal, _t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_vec3(&p)?, steel_to_vec3(&s)?, steel_to_color(&c)?);
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-sphere-textured",
+        |p: SteelVal, r: SteelVal, _t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_vec3(&p)?, steel_to_f32(&r)?, steel_to_color(&c)?);
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-cylinder-textured",
+        |p: SteelVal, rt: SteelVal, rb: SteelVal, h: SteelVal, _t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&p)?,
+                steel_to_f32(&rt)?,
+                steel_to_f32(&rb)?,
+                steel_to_f32(&h)?,
+                steel_to_color(&c)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-plane-textured",
+        |p: SteelVal, s: SteelVal, _t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (steel_to_vec3(&p)?, steel_to_vec2(&s)?, steel_to_color(&c)?);
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-cone",
+        |p: SteelVal, r: SteelVal, h: SteelVal, sides: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&p)?,
+                steel_to_f32(&r)?,
+                steel_to_f32(&h)?,
+                steel_to_usize(&sides)?,
+                steel_to_color(&c)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-cone-wires",
+        |p: SteelVal, r: SteelVal, h: SteelVal, sides: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&p)?,
+                steel_to_f32(&r)?,
+                steel_to_f32(&h)?,
+                steel_to_usize(&sides)?,
+                steel_to_color(&c)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-grid-ex",
+        |s: SteelVal, sp: SteelVal, ac: SteelVal, oc: SteelVal, ctr: SteelVal, rot: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_u32(&s)?,
+                steel_to_f32(&sp)?,
+                steel_to_color(&ac)?,
+                steel_to_color(&oc)?,
+                steel_to_vec3(&ctr)?,
+                steel_to_vec3(&rot)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-affine-parallelogram",
+        |o: SteelVal, e1: SteelVal, e2: SteelVal, _t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&o)?,
+                steel_to_vec3(&e1)?,
+                steel_to_vec3(&e2)?,
+                steel_to_color(&c)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-affine-parallelepiped",
+        |o: SteelVal,
+         e1: SteelVal,
+         e2: SteelVal,
+         e3: SteelVal,
+         _t: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&o)?,
+                steel_to_vec3(&e1)?,
+                steel_to_vec3(&e2)?,
+                steel_to_vec3(&e3)?,
+                steel_to_color(&c)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn("draw-mesh", |mesh: SteelVal| -> SteelResult<()> {
+        let _ = MqMesh::as_ref(&mesh)?;
+        MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    });
+    m.register_fn("make-lit-material", || -> SteelResult<SteelVal> {
+        MqMaterial(2).into_steelval()
+    });
+    m.register_fn(
+        "load-material-ex",
+        |_v: SteelVal,
+         _f: SteelVal,
+         _u: SteelVal,
+         _t: SteelVal,
+         _dt: SteelVal,
+         _dw: SteelVal,
+         _cf: SteelVal,
+         _bl: SteelVal|
+         -> SteelResult<SteelVal> { MqMaterial(3).into_steelval() },
+    );
+    m.register_fn(
+        "lit-material-set-light!",
+        |mat: SteelVal,
+         dir: SteelVal,
+         _lc: SteelVal,
+         _ac: SteelVal,
+         cp: SteelVal,
+         sh: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_vec3(&dir)?,
+                steel_to_vec3(&cp)?,
+                steel_to_f32(&sh)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "camera-3d-world->screen",
+        |cam: SteelVal, pt: SteelVal| -> SteelResult<SteelVal> {
+            let c = MqCamera3D::as_ref(&cam)?;
+            vec2_into_steelval(c.world_to_screen(steel_to_vec3(&pt)?, 1280.0, 720.0))
+        },
+    );
+    m.register_fn(
+        "camera-3d-screen->ray",
+        |cam: SteelVal, pt: SteelVal| -> SteelResult<SteelVal> {
+            let c = MqCamera3D::as_ref(&cam)?;
+            let (origin, dir) = c.screen_to_ray(steel_to_vec2(&pt)?, 1280.0, 720.0);
+            Ok(SteelVal::ListV(
+                vec![vec3_into_steelval(origin)?, vec3_into_steelval(dir)?].into(),
+            ))
+        },
+    );
+
     m
+}
+
+#[test]
+fn test_all_five_new_3d_examples_end_to_end() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for rel in [
+        "examples/3d_transforms_and_textures",
+        "examples/3d_custom_mesh_and_obj",
+        "examples/3d_lighting_and_pipeline",
+        "examples/3d_picking_and_collision",
+        "examples/3d_render_target_pip",
+    ] {
+        let script_dir = manifest_dir.join(rel);
+        let config = RuntimeConfig::new(script_dir).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .unwrap_or_else(|e| panic!("failed to load {rel}: {e}"));
+
+        host.update(0.016)
+            .unwrap_or_else(|e| panic!("{rel} update failed: {e}"));
+        host.draw()
+            .unwrap_or_else(|e| panic!("{rel} draw failed: {e}"));
+        assert!(
+            host.last_error().is_none(),
+            "{rel} had error: {:?}",
+            host.last_error()
+        );
+
+        match host.try_reload() {
+            ReloadStatus::Reloaded => {}
+            other => panic!("{rel} expected Reloaded, got {other:?}"),
+        }
+        host.update(0.016)
+            .unwrap_or_else(|e| panic!("{rel} post-reload update failed: {e}"));
+        host.draw()
+            .unwrap_or_else(|e| panic!("{rel} post-reload draw failed: {e}"));
+        assert!(host.last_error().is_none());
+    }
 }
 
 #[test]

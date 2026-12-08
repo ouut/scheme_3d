@@ -23,6 +23,7 @@
 15. [2D 碰撞检测与随机数 API (Collision & Random)](#15-2d-碰撞检测与随机数-api-collision--random)
 16. [自定义 GLSL 材质与音频 API (Materials & Audio)](#16-自定义-glsl-材质与音频-api-materials--audio)
 17. [WASM 浏览器打包与嵌入式资源加载 (WASM Packaging)](#17-wasm-浏览器打包与嵌入式资源加载-wasm-packaging)
+18. [3D 引擎核心扩展 API (`v0.3.0`: 变换栈、贴图图元、Mesh/OBJ、光照与拾取)](#18-3d-引擎核心扩展-api-v030-变换栈贴图图元meshobj光照与拾取)
 
 ---
 
@@ -531,5 +532,66 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
   - `SCHEME3D_WASM_PROFILE`：设为 `release`（默认）或 `debug`
 - **资产与模块兼容**：
   - 浏览器端自动使用 `MapSourceModuleResolver` 解析所有嵌入的 `.scm` 子模块，`(require "camera.scm")` 与 `(require "camera")` 均与桌面端一致；
-  - `(load-texture path)`、`(load-ttf-font path)`、`(load-sound path)` 在 WASM 端自动从嵌入式字节流同步读取并缓存，无需修改任何 Scheme 脚本代码；
+  - `(load-texture path)`、`(load-ttf-font path)`、`(load-sound path)`、`(load-obj path ...)` 在 WASM 端自动从嵌入式字节流同步读取并缓存，无需修改任何 Scheme 脚本代码；
   - 输出目录包含 `index.html`、`scheme_3d.wasm`、`mq_js_bundle.js`（Macroquad 官方运行时）与 `wbindgen_shim.js`（`steel-core` 的 `wasm-bindgen` 兼容层），可直接部署到 GitHub Pages / itch.io / Vercel 等任意静态托管平台。
+
+---
+
+## 18. 3D 引擎核心扩展 API (`v0.3.0`: 变换栈、贴图图元、Mesh/OBJ、光照与拾取)
+
+### 18.1 3D 变换栈 (`transform3d`)
+
+| 函数 / 辅助 | 参数与说明 |
+| :--- | :--- |
+| `(push-transform-3d)` / `(pop-transform-3d)` / `(reset-transform-3d)` | 压入、弹出或清空 3D 模型矩阵栈 |
+| `(translate-3d x y z)` / `(scale-3d sx sy sz)` | 叠加 3D 平移 / 缩放变换 |
+| `(rotate-x rad)` / `(rotate-y rad)` / `(rotate-z rad)` | 绕 X / Y / Z 轴旋转（弧度） |
+| `(rotate-axis-angle axis rad)` | 绕任意 `Vec3` 轴旋转（弧度） |
+| `(transform-point-3d pt)` | 使用当前 3D 变换栈变换一个 `Vec3` 点 |
+| `(with-transform-3d thunk)` | 位于 `scheme3d/prelude`：异常安全地压栈/恢复 3D 变换 |
+
+### 18.2 贴图 3D 图元、仿射体与 3D 相机扩展
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(draw-cube-textured pos size tex color)` | 绘制带 `MqTexture`（或 `#f`）贴图的立方体 |
+| `(draw-sphere-textured center radius tex color)` | 绘制带贴图的球体 |
+| `(draw-cylinder-textured pos r-top r-bot height tex color)` | 绘制带贴图的圆柱/圆台 |
+| `(draw-plane-textured center size tex color)` | 绘制带贴图的 XZ 平面 |
+| `(draw-cone pos radius height sides color)` / `(draw-cone-wires ...)` | 绘制实心/线框圆锥体 |
+| `(draw-grid-ex slices spacing axes-color other-color center euler-rad)` | 在指定中心与欧拉角旋转下绘制 3D 参考网格 |
+| `(draw-affine-parallelogram offset e1 e2 tex color)` | 绘制任意仿射平行四边形 |
+| `(draw-affine-parallelepiped offset e1 e2 e3 tex color)` | 绘制任意仿射平行六面体 |
+| `(camera-3d-set-render-target! cam rt)` | 将 3D 相机绑定到离屏画布 `MqRenderTarget`（传 `#f` 恢复屏幕输出） |
+| `(camera-3d-world->screen cam world-pt)` | 将 3D 世界坐标投影到 2D 屏幕像素坐标 `MqVec2` |
+| `(camera-3d-screen->ray cam screen-pt)` | 将 2D 屏幕坐标转为 3D 拾取射线 `'(origin dir)` |
+
+### 18.3 自定义 3D Mesh、Wavefront OBJ 与程序化网格 (`MqMesh`)
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(make-mesh vertices indices texture)` | 构造自定义网格：`vertices` 为 `(list (list pos uv normal color) ...)` 列表，`indices` 为 `u16` 索引列表，`texture` 为 `MqTexture` 或 `#f` |
+| `(parse-obj-string obj-text texture color)` | 从字符串解析 Wavefront `.obj` 模型（支持多边形自动三角化与缺省法线自动计算） |
+| `(load-obj path texture color)` | 从文件加载 `.obj` 3D 模型（自动兼容桌面端磁盘与 WASM 嵌入式打包） |
+| `(make-torus-mesh major-r minor-r major-segs minor-segs color)` | 生成带法线与 UV 的程序化圆环体网格 |
+| `(make-heightmap-mesh cols rows spacing heights color)` | 根据高度列表生成带平滑法线的 3D 地形网格 |
+| `(draw-mesh mesh)` / `(mesh? x)` / `(unload-mesh! mesh)` | 渲染、判断或卸载 `MqMesh` |
+| `(mesh-vertex-count mesh)` / `(mesh-index-count mesh)` | 查询网格顶点数与索引数 |
+
+### 18.4 3D 渲染管线参数与内置 Blinn-Phong 光照材质
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(load-material-ex vert frag uniforms textures depth-test depth-write cull-face blend)` | 支持完整 `PipelineParams` 的材质加载：<br>• `depth-test`：`'always`/`'less`/`'less-or-equal`/`'greater`/`'equal`/`'never`<br>• `depth-write`：`#t`/`#f`<br>• `cull-face`：`'none`/`'back`/`'front`<br>• `blend`：`'alpha`/`'additive`/`'multiply`/`'none` |
+| `(make-lit-material)` | 创建内置 GLSL Blinn-Phong 3D 光照材质（默认开启深度测试与写入） |
+| `(lit-material-set-light! mat light-dir light-color ambient-color camera-pos shininess)` | 设置平行光方向、光色、环境光、相机位置与高光锐度 |
+
+### 18.5 3D 碰撞检测与射线拾取 (`collision3d`)
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(point-in-aabb-3d? pt min max)` / `(point-in-sphere-3d? pt center radius)` | 3D 点在包围盒/球体内判定 |
+| `(aabb-3d-overlaps? min1 max1 min2 max2)` / `(sphere-3d-overlaps? c1 r1 c2 r2)` / `(sphere-aabb-3d-overlaps? center radius min max)` | 3D 包围盒/球体重叠判定 |
+| `(ray-sphere-hit origin dir center radius)` | 3D 射线-球体碰撞，返回 `'(t hit-point normal)` 或 `#f` |
+| `(ray-aabb-3d-hit origin dir min max)` | 3D 射线-AABB 碰撞，返回 `'(t hit-point normal)` 或 `#f` |
+| `(ray-plane-hit origin dir plane-pt plane-normal)` | 3D 射线-平面碰撞，返回 `'(t hit-point normal)` 或 `#f` |

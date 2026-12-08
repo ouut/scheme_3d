@@ -287,13 +287,13 @@ WASM 打包与 JS Shim          Audio / 纹理 / Mesh / Shader
 
 ---
 
-## 5. 当前实现进度（截至 `v0.2.0`）
+## 5. 当前实现进度（截至 `v0.3.0`）
 
 | 阶段 / 模块 | 状态 | 说明 |
 | :--- | :--- | :--- |
 | **Phase 0（底座与类型契约）** | ✅ 已完成 | `types.rs`、`module.rs`、`runtime/mod.rs` 及跨热重载 `PersistStore` |
 | **Phase 1（基础绑定与热重载运行时）** | ✅ 已完成 | 数学/颜色/2D 基础图形/2D&3D 相机/3D 基础几何体/输入/文本/窗口/热重载 |
 | **Phase 2（CLI 宿主、示例与自动化测试）** | ✅ 已完成 | `examples/hello_2d`、`examples/basic_3d`、无头集成测试与文档 |
-| **v0.2.0 完整 2D 引擎核心** | ✅ 已完成 | 完整 2D 矢量图元（含耳切法凹多边形/贝塞尔/圆角矩形/旋转矩形/六边形）、2D 变换栈与裁剪、宿主 `AssetRegistry`、`Texture2D` 精灵图集、离屏 `RenderTarget`、自定义 TTF 字体、2D 碰撞与射线检测、可复现随机数、GLSL `Material`、可选 `--features audio`、综合示例 `examples/engine_2d` |
-| **Phase 3 — Agent 8（WASM 浏览器打包）** | ✅ 已完成 | `build.rs` 编译期 `.scm` 与静态资产嵌入、`loader.rs` 虚拟模块解析、`web/index.html` + `web/mq_js_bundle.js` + `web/wbindgen_shim.js`、`scripts/build_wasm.sh` |
-| **Phase 3 — Agent 9（进阶 3D 网格与模型）** | ⏳ 待实现 | 3D 贴图立方体/球体、自定义顶点 `Mesh`（顶点/索引/法线/UV）、`.obj` 模型加载 |
+| **v0.2.0 完整 2D 引擎核心** | ✅ 已完成 | 完整 2D 矢量图元、2D 变换栈与裁剪、宿主 `AssetRegistry`、`Texture2D` 精灵图集、离屏 `RenderTarget`、自定义 TTF 字体、2D 碰撞与射线检测、可复现随机数、GLSL `Material`、可选 `--features audio`、12 个 2D 示例 |
+| **Phase 3 — Agent 8（WASM 浏览器打包）** | ✅ 已完成 | `build.rs` 编译期 `.scm` 与静态资产（含 `.obj`）嵌入、`loader.rs` 虚拟模块解析、`web/index.html` + `web/mq_js_bundle.js` + `web/wbindgen_shim.js`、`scripts/build_wasm.sh` |
+| **Phase 3 — Agent 9（v0.3.0 完整轻量 3D 核心）** | ✅ 已完成 | 3D 变换栈、`draw-*-textured` 贴图图元、圆锥与仿射体、`MqMesh` 自定义网格与 `.obj` 模型加载、程序化圆环与高度图地形、`load-material-ex` 管线参数与内置 Blinn-Phong 3D 光照、3D 离屏画布、3D 鼠标射线拾取与 3D 碰撞检测、5 个 3D 专题示例 |

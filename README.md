@@ -120,6 +120,16 @@ cargo run --release -- examples/engine_2d
 cargo run --release -- examples/<示例目录名>
 ```
 
+### 5. 全 API 覆盖 3D 引擎核心示例集（共 5 个专题，零外部素材依赖）
+
+| 示例目录 | 主题 | 覆盖的核心 3D API |
+| :--- | :--- | :--- |
+| `examples/3d_transforms_and_textures` | 3D 层级机械臂与贴图图元 | `with-transform-3d`、`translate/scale-3d`、`rotate-x/y/z/axis-angle`、`draw-cube/sphere/cylinder/plane-textured`、`draw-cone`、`draw-grid-ex`、`draw-affine-parallelogram/parallelepiped` |
+| `examples/3d_custom_mesh_and_obj` | 自定义网格、圆环、地形与 OBJ | `make-mesh`、`parse-obj-string`、`load-obj`、`make-torus-mesh`、`make-heightmap-mesh`、`draw-mesh`、`mesh-vertex/index-count` |
+| `examples/3d_lighting_and_pipeline` | Blinn-Phong 光照与自定义管线 | `make-lit-material`、`lit-material-set-light!`、`load-material-ex`（深度测试/背面剔除/加法混合） |
+| `examples/3d_picking_and_collision` | 鼠标 3D 射线拾取与 3D 碰撞 | `camera-3d-screen->ray`、`camera-3d-world->screen`、`ray-sphere-hit`、`ray-aabb-3d-hit`、`ray-plane-hit`、`sphere-aabb-3d-overlaps?`、`sphere-3d-overlaps?` |
+| `examples/3d_render_target_pip` | 双 3D 相机离屏监控画中画 | `camera-3d-set-render-target!`、`make-render-target`、`render-target-texture` |
+
 ---
 
 ## 文档导航
