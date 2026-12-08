@@ -357,9 +357,8 @@ mod tests {
     fn test_prelude_with_camera_exception_safety() {
         let trace: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(Vec::new()));
         let mut vm = Engine::new();
-        let mut module = BuiltInModule::new("macroquad");
-        register_types(&mut module);
-        register(&mut module);
+        let persist = crate::runtime::PersistStore::new();
+        let mut module = crate::module::build_macroquad_module(&persist);
 
         {
             let t = Arc::clone(&trace);
