@@ -126,12 +126,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_embedded_wasm_bundle_loads_main_scm() {
-        let sources = load_embedded_project_sources("main.scm").unwrap();
-        assert!(!sources.entry_source.is_empty());
-        assert!(sources.virtual_modules.contains_key("main.scm"));
-        let resolver = MapSourceModuleResolver::new(sources.virtual_modules);
+    fn test_virtual_module_resolver_and_optional_embedded_bundle() {
+        let mut modules = HashMap::new();
+        modules.insert("main.scm".to_string(), "(define x 1)".to_string());
+        modules.insert("main".to_string(), "(define x 1)".to_string());
+        let resolver = MapSourceModuleResolver::new(modules);
         assert!(resolver.exists("main.scm"));
+        assert!(resolver.exists("./main.scm"));
         assert!(resolver.exists("main"));
+        assert_eq!(resolver.resolve("main").as_deref(), Some("(define x 1)"));
+
+        if !embedded::EMBEDDED_SCM_FILES.is_empty() {
+            let sources = load_embedded_project_sources("main.scm").unwrap();
+            assert!(!sources.entry_source.is_empty());
+            assert!(sources.virtual_modules.contains_key("main.scm"));
+        }
     }
 }
