@@ -14,6 +14,7 @@ pub fn build_macroquad_module(persist: &PersistStore) -> BuiltInModule {
     bindings::color::register(&mut module);
     bindings::shapes2d::register(&mut module);
     bindings::transform2d::register(&mut module);
+    bindings::transform3d::register(&mut module);
     bindings::texture::register(&mut module);
     bindings::material::register(&mut module);
     bindings::audio::register(&mut module);

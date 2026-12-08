@@ -3,6 +3,7 @@
 (provide with-camera-3d
          with-camera-2d
          with-transform
+         with-transform-3d
          with-scissor
          with-material
          sprite-sheet-rect
@@ -44,6 +45,17 @@
                  (lambda ()
                    (thunk)))])
     (pop-transform)
+    result))
+
+(define (with-transform-3d thunk)
+  (push-transform-3d)
+  (let ([result (call-with-exception-handler
+                 (lambda (err)
+                   (pop-transform-3d)
+                   (raise-error err))
+                 (lambda ()
+                   (thunk)))])
+    (pop-transform-3d)
     result))
 
 (define (with-scissor x y w h thunk)

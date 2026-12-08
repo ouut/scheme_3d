@@ -1,6 +1,6 @@
 use macroquad::camera::{Camera2D, Camera3D, Projection};
 use macroquad::color::Color;
-use macroquad::math::{Rect, Vec2, Vec3};
+use macroquad::math::{Mat4, Rect, Vec2, Vec3, Vec4};
 pub use steel::rvals::{FromSteelVal, IntoSteelVal};
 use steel::rvals::{as_underlying_type, Custom, CustomType, Result, SteelVal};
 use steel::steel_vm::builtin::BuiltInModule;
@@ -147,6 +147,7 @@ pub struct MqCamera3D {
     pub viewport: Option<(i32, i32, i32, i32)>,
     pub z_near: f32,
     pub z_far: f32,
+    pub render_target: Option<u64>,
 }
 
 impl Default for MqCamera3D {
@@ -162,6 +163,7 @@ impl Default for MqCamera3D {
             viewport: def.viewport,
             z_near: def.z_near,
             z_far: def.z_far,
+            render_target: None,
         }
     }
 }
@@ -175,11 +177,57 @@ impl MqCamera3D {
             fovy: self.fovy,
             aspect: self.aspect,
             projection: self.projection.into(),
-            render_target: None,
+            render_target: self
+                .render_target
+                .and_then(crate::runtime::assets::get_render_target),
             viewport: self.viewport,
             z_near: self.z_near,
             z_far: self.z_far,
         }
+    }
+
+    pub fn view_proj_matrix(&self, screen_w: f32, screen_h: f32) -> Mat4 {
+        let h = screen_h.max(1.0);
+        let aspect = self.aspect.unwrap_or(screen_w.max(1.0) / h);
+        let view = Mat4::look_at_rh(self.position, self.target, self.up);
+        let proj = match self.projection {
+            MqProjection::Perspective => {
+                Mat4::perspective_rh_gl(self.fovy, aspect, self.z_near, self.z_far)
+            }
+            MqProjection::Orthographic => {
+                let top = self.fovy * 0.5;
+                let right = top * aspect;
+                Mat4::orthographic_rh_gl(-right, right, -top, top, self.z_near, self.z_far)
+            }
+        };
+        proj * view
+    }
+
+    /// Projects a 3D world point to 2D screen pixel coordinates.
+    pub fn world_to_screen(&self, world: Vec3, screen_w: f32, screen_h: f32) -> Vec2 {
+        let clip = self.view_proj_matrix(screen_w, screen_h) * Vec4::new(world.x, world.y, world.z, 1.0);
+        let w = if clip.w.abs() < 1e-6 { 1e-6 } else { clip.w };
+        let ndc_x = clip.x / w;
+        let ndc_y = clip.y / w;
+        Vec2::new(
+            (ndc_x * 0.5 + 0.5) * screen_w,
+            (0.5 - ndc_y * 0.5) * screen_h,
+        )
+    }
+
+    /// Converts a 2D screen pixel coordinate into a 3D world picking ray `(origin, normalized_dir)`.
+    pub fn screen_to_ray(&self, screen_pt: Vec2, screen_w: f32, screen_h: f32) -> (Vec3, Vec3) {
+        let ndc_x = (2.0 * screen_pt.x / screen_w.max(1.0)) - 1.0;
+        let ndc_y = 1.0 - (2.0 * screen_pt.y / screen_h.max(1.0));
+        let inv = self.view_proj_matrix(screen_w, screen_h).inverse();
+
+        let near_h = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
+        let far_h = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+        let near = near_h.truncate() / if near_h.w.abs() < 1e-6 { 1.0 } else { near_h.w };
+        let far = far_h.truncate() / if far_h.w.abs() < 1e-6 { 1.0 } else { far_h.w };
+
+        let dir = (far - near).normalize_or_zero();
+        (near, dir)
     }
 }
 

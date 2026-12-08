@@ -11,4 +11,5 @@ pub mod shapes2d;
 pub mod text;
 pub mod texture;
 pub mod transform2d;
+pub mod transform3d;
 pub mod window;
