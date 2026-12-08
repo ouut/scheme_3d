@@ -5,4 +5,5 @@ pub mod math;
 pub mod models3d;
 pub mod shapes2d;
 pub mod text;
+pub mod transform2d;
 pub mod window;

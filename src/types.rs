@@ -329,7 +329,7 @@ pub fn steel_to_optional_f32(val: &SteelVal) -> Result<Option<f32>> {
     }
 }
 
-fn sequence_elements(val: &SteelVal) -> Option<Vec<SteelVal>> {
+pub(crate) fn sequence_elements(val: &SteelVal) -> Option<Vec<SteelVal>> {
     match val {
         SteelVal::ListV(list) => Some(list.iter().cloned().collect()),
         SteelVal::VectorV(vec) => Some(vec.iter().cloned().collect()),
@@ -352,6 +352,27 @@ pub fn steel_to_vec2(val: &SteelVal) -> Result<Vec2> {
         stop!(ConversionError => "expected vec2 or 2-element list/vector, got {} elements", elems.len());
     }
     stop!(TypeMismatch => "expected vec2 or 2-element list/vector, found: {}", val)
+}
+
+pub fn steel_to_optional_vec2(val: &SteelVal) -> Result<Option<Vec2>> {
+    match val {
+        SteelVal::BoolV(false) | SteelVal::Void => Ok(None),
+        other => Ok(Some(steel_to_vec2(other)?)),
+    }
+}
+
+pub fn steel_to_vec2_list(val: &SteelVal) -> Result<Vec<Vec2>> {
+    let elems = sequence_elements(val).ok_or_else(|| {
+        steel::SteelErr::new(
+            steel::rerrs::ErrorKind::TypeMismatch,
+            format!("expected list or vector of vec2 points, found: {val}"),
+        )
+    })?;
+    let mut out = Vec::with_capacity(elems.len());
+    for item in &elems {
+        out.push(steel_to_vec2(item)?);
+    }
+    Ok(out)
 }
 
 pub fn steel_to_vec3(val: &SteelVal) -> Result<Vec3> {
