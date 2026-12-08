@@ -6,12 +6,27 @@ pub mod watcher;
 
 use std::path::PathBuf;
 use steel::steel_vm::builtin::BuiltInModule;
+use steel::steel_vm::engine::Engine;
 
 pub use engine::ScriptHost;
 pub use persist::{PersistStore, PersistValue};
 pub use watcher::ScriptWatcher;
 
 pub type ModuleBuilder = fn(&PersistStore) -> BuiltInModule;
+
+/// Extension hook invoked on every Steel `Engine` creation and hot-reload so external
+/// crates (such as `scheme_net`) can mount stateful built-in modules, Scheme prelude
+/// sources, and bootstrap statements without losing them across reloads.
+pub trait HostExtension: Send + Sync {
+    /// Registers built-in modules, Steel source modules, etc. on the candidate `Engine`.
+    fn register(&self, engine: &mut Engine, persist: &PersistStore) -> Result<(), String>;
+
+    /// Optional top-level Scheme statements appended to the host bootstrap sequence
+    /// before executing the entry script (e.g. `"(require-builtin net)"`).
+    fn bootstrap_code(&self) -> Option<String> {
+        None
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct RuntimeConfig {
@@ -27,6 +42,11 @@ impl RuntimeConfig {
             entry_file: "main.scm".to_string(),
             watch_enabled: true,
         }
+    }
+
+    pub fn with_entry_file(mut self, file: impl Into<String>) -> Self {
+        self.entry_file = file.into();
+        self
     }
 
     pub fn with_watch(mut self, watch_enabled: bool) -> Self {
