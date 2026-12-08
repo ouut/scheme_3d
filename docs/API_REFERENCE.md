@@ -12,12 +12,16 @@
 4. [跨热重载状态持久化 (`PersistStore` API)](#4-跨热重载状态持久化-persiststore-api)
 5. [数学与向量 API (Math & Vectors)](#5-数学与向量-api-math--vectors)
 6. [颜色 API 与内置调色板 (Color API)](#6-颜色-api-与内置调色板-color-api)
-7. [2D 基础几何图形 API (2D Shapes)](#7-2d-基础几何图形-api-2d-shapes)
+7. [2D 基础与扩展几何图形 API (2D Shapes)](#7-2d-基础与扩展几何图形-api-2d-shapes)
 8. [2D / 3D 相机与矩阵栈 API (Camera 2D & 3D)](#8-2d--3d-相机与矩阵栈-api-camera-2d--3d)
 9. [3D 基础几何体与网格 API (3D Models)](#9-3d-基础几何体与网格-api-3d-models)
 10. [键盘与鼠标输入 API (Keyboard & Mouse Input)](#10-键盘与鼠标输入-api-keyboard--mouse-input)
-11. [文本与 HUD 渲染 API (Text & HUD)](#11-文本与-hud-渲染-api-text--hud)
+11. [文本、自定义 TTF 字体与 HUD 渲染 API (Text & Fonts)](#11-文本自定义-ttf-字体与-hud-渲染-api-text--fonts)
 12. [窗口、帧率与时间 API (Window & Time)](#12-窗口帧率与时间-api-window--time)
+13. [2D 变换栈与裁剪区域 API (2D Transforms & Scissor)](#13-2d-变换栈与裁剪区域-api-2d-transforms--scissor)
+14. [2D 纹理、精灵图集与离屏画布 API (Textures & RenderTarget)](#14-2d-纹理精灵图集与离屏画布-api-textures--rendertarget)
+15. [2D 碰撞检测与随机数 API (Collision & Random)](#15-2d-碰撞检测与随机数-api-collision--random)
+16. [自定义 GLSL 材质与音频 API (Materials & Audio)](#16-自定义-glsl-材质与音频-api-materials--audio)
 
 ---
 
@@ -234,14 +238,17 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 
 ---
 
-## 7. 2D 基础几何图形 API (2D Shapes)
+## 7. 2D 基础与扩展几何图形 API (2D Shapes)
 
 | 函数 | 参数与说明 |
 | :--- | :--- |
 | `(clear-background color)` | 使用指定颜色清空当前帧屏幕背景与深度缓冲 |
 | `(draw-line x1 y1 x2 y2 thickness color)` | 绘制从 `(x1, y1)` 到 `(x2, y2)`、线宽为 `thickness` 的线段 |
 | `(draw-rectangle x y w h color)` | 绘制左上角位于 `(x, y)`、宽高为 `(w, h)` 的实心矩形 |
+| `(draw-rectangle-ex x y w h offset rotation color)` | 绘制支持锚点偏移 `offset` (`Vec2`) 与弧度旋转 `rotation` 的实心矩形 |
 | `(draw-rectangle-lines x y w h thickness color)` | 绘制矩形线框 |
+| `(draw-rectangle-lines-ex x y w h thickness offset rotation color)` | 绘制支持锚点偏移与旋转的矩形线框 |
+| `(draw-hexagon x y size border vertical? border-color fill-color)` | 绘制带独立描边色与填充色的六边形（`vertical?` 控制朝向） |
 | `(draw-circle x y radius color)` | 绘制圆心在 `(x, y)`、半径为 `radius` 的实心圆 |
 | `(draw-circle-lines x y radius thickness color)` | 绘制圆形线框 |
 | `(draw-triangle v1 v2 v3 color)` | 绘制顶点为 `v1, v2, v3`（`Vec2`）的实心三角形 |
@@ -251,6 +258,15 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 | `(draw-ellipse x y w h rotation color)` | 绘制实心椭圆 |
 | `(draw-ellipse-lines x y w h rotation thickness color)` | 绘制椭圆线框 |
 | `(draw-arc x y sides radius rotation thickness arc color)` | 绘制圆弧（`rotation` 与 `arc` 均为角度制） |
+| `(draw-polyline points thickness color)` | 绘制开放折线（`points` 为 `Vec2` 列表或向量） |
+| `(draw-polygon points color)` | 绘制任意简单多边形实心填充（内置耳切法三角剖分，支持凹多边形） |
+| `(draw-polygon-lines points thickness color)` | 绘制任意闭合多边形线框 |
+| `(draw-rounded-rectangle x y w h radius segments color)` | 绘制实心圆角矩形 |
+| `(draw-rounded-rectangle-lines x y w h radius thickness segments color)` | 绘制圆角矩形线框 |
+| `(draw-sector x y radius start-deg end-deg segments color)` | 绘制实心扇形 / 饼图（角度制） |
+| `(draw-ring x y inner-r outer-r start-deg end-deg segments color)` | 绘制实心圆环 / 弧形进度条（角度制） |
+| `(draw-bezier-quad p0 p1 p2 segments thickness color)` | 绘制二次贝塞尔曲线 |
+| `(draw-bezier-cubic p0 p1 p2 p3 segments thickness color)` | 绘制三次贝塞尔曲线 |
 
 ---
 
@@ -375,15 +391,21 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 
 ---
 
-## 11. 文本与 HUD 渲染 API (Text & HUD)
+## 11. 文本、自定义 TTF 字体与 HUD 渲染 API (Text & Fonts)
 
-> **注意**：在 `with-camera-3d` 块之外（或调用 `(set-default-camera)` 之后）调用以下文本函数，即可在屏幕像素坐标系下渲染清晰的 2D HUD 界面。
+> **注意**：在 `with-camera-3d` 块之外（或调用 `(set-default-camera)` 之后）调用以下文本函数，即可在屏幕像素坐标系下渲染清晰的 2D HUD 界面。加载自定义 `.ttf` / `.otf` 字体即可渲染中文与任意风格字体。
 
 | 函数 | 参数与说明 |
 | :--- | :--- |
-| `(draw-text text x y font-size color)` | 在屏幕坐标 `(x, y)` 处绘制单行文本 |
-| `(draw-multiline-text text x y font-size [line-distance] color)` | 绘制包含换行符 `\n` 的多行文本（支持 5 参数省略 `line-distance` 或 6 参数显式指定行距倍率） |
-| `(measure-text text font-size)` | 测量文本渲染尺寸，返回 `(vec2 width height)`，可用于文本居中对齐计算 |
+| `(load-ttf-font path)` | 同步加载 TTF/OTF 字体文件（按路径缓存，跨热重载复用），返回 `MqFont` |
+| `(unload-font! font)` | 卸载字体并移出缓存 |
+| `(font? x)` | 判断是否为 `MqFont` 对象 |
+| `(draw-text text x y font-size color)` | 使用默认字体在屏幕坐标 `(x, y)` 处绘制单行文本 |
+| `(draw-text-ex text x y font font-size font-scale rotation color)` | 使用自定义字体（传 `#f` 使用默认字体）、缩放与弧度旋转绘制文本 |
+| `(draw-multiline-text text x y font-size line-factor color)` | 绘制包含换行符 `\n` 的多行文本（`line-factor` 可传 `#f` 使用默认行距） |
+| `(draw-multiline-text-ex text x y font font-size line-factor color)` | 使用自定义字体绘制多行文本 |
+| `(measure-text text font-size)` | 测量默认字体文本尺寸，返回 `'(width height offset-y)` |
+| `(measure-text-ex text font font-size font-scale)` | 测量自定义字体文本尺寸，返回 `'(width height offset-y)` |
 
 ---
 
@@ -401,3 +423,96 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 | `(set-fullscreen fullscreen?)` | 切换窗口全屏状态（`#t` 或 `#f`） |
 | `(is-quit-requested?)` | 检查用户是否请求关闭窗口 |
 | `(draw-fps [x y])` | 在屏幕左上角 `(10, 22)` 或指定坐标 `(x, y)` 快速绘制当前 FPS |
+
+---
+
+## 13. 2D 变换栈与裁剪区域 API (2D Transforms & Scissor)
+
+| 函数 / 辅助 | 参数与说明 |
+| :--- | :--- |
+| `(push-transform)` / `(pop-transform)` / `(reset-transform)` | 压入、弹出或清空 2D 模型变换矩阵栈 |
+| `(translate-2d x y)` | 叠加 2D 平移变换 |
+| `(rotate-2d radians)` | 叠加 2D 绕 Z 轴旋转（弧度） |
+| `(scale-2d sx sy)` | 叠加 2D 缩放变换 |
+| `(transform-point-2d pt)` | 使用当前 2D 变换栈变换一个 `Vec2` 点 |
+| `(set-scissor-rect x y w h)` / `(clear-scissor-rect)` | 设置或清除 GPU 屏幕像素裁剪矩形 |
+| `(with-transform thunk)` | 位于 `scheme3d/prelude`：异常安全地压栈/恢复 2D 变换 |
+| `(with-scissor x y w h thunk)` | 位于 `scheme3d/prelude`：异常安全地设置/恢复裁剪区域 |
+
+---
+
+## 14. 2D 纹理、精灵图集与离屏画布 API (Textures & RenderTarget)
+
+| 函数 / 辅助 | 参数与说明 |
+| :--- | :--- |
+| `(load-texture path)` | 同步加载 PNG/JPEG 等图片纹理（相对脚本目录解析并按路径缓存，跨热重载复用），返回 `MqTexture` |
+| `(texture-from-rgba width height rgba-list)` | 从长度为 `width * height * 4` 的字节列表程序化创建纹理 |
+| `(texture? x)` | 判断是否为 `MqTexture` |
+| `(texture-width tex)` / `(texture-height tex)` / `(texture-size tex)` | 查询纹理像素尺寸 |
+| `(texture-set-filter! tex mode)` / `(set-default-texture-filter! mode)` | 设置采样模式：`'nearest`（像素风）或 `'linear`（平滑） |
+| `(unload-texture! tex)` | 卸载纹理 |
+| `(draw-texture tex x y color)` | 按原尺寸绘制纹理 |
+| `(draw-texture-ex tex x y color dest-size source rotation flip-x flip-y pivot)` | 完整精灵/图集绘制（`dest-size`、`source`、`pivot` 可传 `#f`；`source` 支持 `MqRect` 或 `'(sx sy sw sh)`） |
+| `(sprite-sheet-rect col row tile-w tile-h)` | 位于 `scheme3d/prelude`：计算精灵表 `(col, row)` 对应的 `MqRect` |
+| `(make-render-target width height)` / `(render-target? x)` | 创建离屏渲染目标 `MqRenderTarget` |
+| `(render-target-texture rt)` / `(render-target-size rt)` / `(unload-render-target! rt)` | 获取离屏画布的纹理句柄/尺寸或卸载 |
+| `(camera-2d-set-render-target! cam rt)` | 将 2D 相机绑定到离屏画布（传 `#f` 恢复渲染到屏幕） |
+
+---
+
+## 15. 2D 碰撞检测与随机数 API (Collision & Random)
+
+### 15.1 矩形与 2D 碰撞检测
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(rect x y w h)` / `(rect? r)` | 构造或判断 `MqRect` 对象（所有接受矩形的函数也兼容 4 元素列表 `'(x y w h)`） |
+| `(rect-x r)` / `(rect-y r)` / `(rect-w r)` / `(rect-h r)` | 读取矩形字段 |
+| `(rect-left r)` / `(rect-right r)` / `(rect-top r)` / `(rect-bottom r)` / `(rect-center r)` | 读取矩形边界与中心点 |
+| `(point-in-rect? pt rect)` | 点是否在矩形内 |
+| `(point-in-circle? pt center radius)` | 点是否在圆内 |
+| `(point-in-polygon? pt points)` | 点是否在任意简单多边形内（射线法） |
+| `(rect-overlaps? a b)` / `(rect-intersection a b)` | AABB 矩形重叠判定 / 返回重叠区域 `MqRect` 或 `#f` |
+| `(circle-overlaps? c1 r1 c2 r2)` | 圆-圆重叠判定 |
+| `(circle-rect-overlaps? center radius rect)` | 圆-矩形重叠判定 |
+| `(segment-intersects? a1 a2 b1 b2)` | 线段相交判定，返回交点 `MqVec2` 或 `#f` |
+| `(ray-rect-hit origin dir rect)` | 2D 射线-AABB 碰撞检测，返回 `'(t hit-point normal)` 或 `#f` |
+
+### 15.2 随机数与缓动
+
+| 函数 | 说明 |
+| :--- | :--- |
+| `(rand-seed! seed)` | 设置随机数种子（支持可复现生成） |
+| `(rand-f32)` | 返回 `[0.0, 1.0)` 随机浮点数 |
+| `(rand-range min max)` | 返回 `[min, max)` 随机浮点数 |
+| `(rand-int min max)` | 返回 `[min, max)` 随机整数 |
+| `(rand-bool prob)` | 以概率 `prob`（`0.0 ~ 1.0`）返回 `#t` |
+| `(rand-choose seq)` | 从非空列表或向量中随机选择一个元素 |
+| `(smoothstep edge0 edge1 x)` / `(ease-in-quad t)` / `(ease-out-quad t)` / `(ease-in-out-cubic t)` | 位于 `scheme3d/prelude`：常用 2D 缓动曲线 |
+
+---
+
+## 16. 自定义 GLSL 材质与音频 API (Materials & Audio)
+
+### 16.1 自定义 Shader / Material
+
+| 函数 / 辅助 | 参数与说明 |
+| :--- | :--- |
+| `(load-material vertex-src fragment-src uniforms textures)` | 编译 GLSL 材质；`uniforms` 为 `'(("u_time" float1) ("u_res" vec2))` 列表，`textures` 为贴图名列表 |
+| `(material? x)` / `(unload-material! mat)` | 判断或卸载材质 |
+| `(material-set-uniform-f32! mat name val)` | 设置 `float` uniform |
+| `(material-set-uniform-vec2! mat name v2)` | 设置 `vec2` uniform |
+| `(material-set-uniform-vec3! mat name v3)` | 设置 `vec3` uniform |
+| `(material-set-uniform-vec4! mat name v4-or-color)` | 设置 `vec4` uniform |
+| `(material-set-texture! mat name tex)` | 绑定材质贴图 uniform |
+| `(use-material mat)` / `(use-default-material)` | 启用自定义材质或恢复默认管线 |
+| `(with-material mat thunk)` | 位于 `scheme3d/prelude`：异常安全地在自定义材质作用域内绘制 |
+
+### 16.2 音频 API（需启用 `--features audio`）
+
+| 函数 | 参数与说明 |
+| :--- | :--- |
+| `(audio-enabled?)` | 检查当前二进制是否启用了 `audio` feature |
+| `(load-sound path)` / `(sound? x)` / `(unload-sound! snd)` | 同步加载/卸载音频文件（按路径缓存） |
+| `(play-sound snd looped? volume)` | 播放音频（`looped?` 为布尔值，`volume` 为 `0.0 ~ 1.0`） |
+| `(stop-sound snd)` / `(set-sound-volume! snd volume)` | 停止播放或动态调节音量 |

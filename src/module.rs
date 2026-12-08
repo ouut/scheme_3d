@@ -9,8 +9,14 @@ pub fn build_macroquad_module(persist: &PersistStore) -> BuiltInModule {
     let mut module = BuiltInModule::new("macroquad");
     types::register_types(&mut module);
     bindings::math::register(&mut module);
+    bindings::collision2d::register(&mut module);
+    bindings::random::register(&mut module);
     bindings::color::register(&mut module);
     bindings::shapes2d::register(&mut module);
+    bindings::transform2d::register(&mut module);
+    bindings::texture::register(&mut module);
+    bindings::material::register(&mut module);
+    bindings::audio::register(&mut module);
     bindings::camera::register(&mut module);
     bindings::models3d::register(&mut module);
     bindings::input::register(&mut module);

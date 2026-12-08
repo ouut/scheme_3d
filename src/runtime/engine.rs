@@ -51,6 +51,7 @@ impl ScriptHost {
         is_reload: bool,
     ) -> Result<Engine, String> {
         let sources = load_project_sources(&config.script_dir, &config.entry_file)?;
+        crate::runtime::assets::set_asset_base_dir(Some(sources.root_dir.clone()));
         let mut engine = Engine::new();
 
         #[cfg(not(target_arch = "wasm32"))]
