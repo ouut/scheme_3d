@@ -1238,6 +1238,50 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
         },
     );
     m.register_fn(
+        "draw-sphere-ex",
+        |c: SteelVal,
+         r: SteelVal,
+         rings: SteelVal,
+         slices: SteelVal,
+         wires: SteelVal,
+         col: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&c)?,
+                steel_to_f32(&r)?,
+                steel_to_usize(&rings)?,
+                steel_to_usize(&slices)?,
+                steel_to_bool(&wires)?,
+                steel_to_color(&col)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-cylinder-ex",
+        |p: SteelVal,
+         rt: SteelVal,
+         rb: SteelVal,
+         h: SteelVal,
+         sides: SteelVal,
+         wires: SteelVal,
+         col: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_vec3(&p)?,
+                steel_to_f32(&rt)?,
+                steel_to_f32(&rb)?,
+                steel_to_f32(&h)?,
+                steel_to_usize(&sides)?,
+                steel_to_bool(&wires)?,
+                steel_to_color(&col)?,
+            );
+            MODELS_3D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
         "camera-3d-screen->ray",
         |cam: SteelVal, pt: SteelVal| -> SteelResult<SteelVal> {
             let c = MqCamera3D::as_ref(&cam)?;
@@ -1252,7 +1296,7 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
 }
 
 #[test]
-fn test_all_five_new_3d_examples_end_to_end() {
+fn test_all_ten_3d_topic_examples_end_to_end() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     for rel in [
         "examples/3d_transforms_and_textures",
@@ -1260,6 +1304,11 @@ fn test_all_five_new_3d_examples_end_to_end() {
         "examples/3d_lighting_and_pipeline",
         "examples/3d_picking_and_collision",
         "examples/3d_render_target_pip",
+        "examples/3d_primitives_gallery",
+        "examples/3d_camera_projections",
+        "examples/3d_solar_system",
+        "examples/3d_fps_camera_arena",
+        "examples/3d_procedural_city",
     ] {
         let script_dir = manifest_dir.join(rel);
         let config = RuntimeConfig::new(script_dir).with_watch(false);
@@ -1331,9 +1380,9 @@ fn test_all_ten_new_2d_examples_end_to_end() {
 }
 
 #[test]
-fn test_example_hello_2d_end_to_end() {
+fn test_example_2d_hello_end_to_end() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let script_dir = manifest_dir.join("examples/hello_2d");
+    let script_dir = manifest_dir.join("examples/2d_hello");
 
     let before_clear = CLEAR_BG_COUNT.load(Ordering::Relaxed);
     let before_shapes = SHAPES_2D_COUNT.load(Ordering::Relaxed);
@@ -1341,10 +1390,10 @@ fn test_example_hello_2d_end_to_end() {
 
     let config = RuntimeConfig::new(script_dir).with_watch(false);
     let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
-        .expect("failed to load examples/hello_2d");
+        .expect("failed to load examples/2d_hello");
 
-    host.update(0.016).expect("hello_2d update failed");
-    host.draw().expect("hello_2d draw failed");
+    host.update(0.016).expect("2d_hello update failed");
+    host.draw().expect("2d_hello draw failed");
 
     assert!(host.last_error().is_none());
     assert!(CLEAR_BG_COUNT.load(Ordering::Relaxed) > before_clear);
@@ -1353,9 +1402,9 @@ fn test_example_hello_2d_end_to_end() {
 }
 
 #[test]
-fn test_example_engine_2d_end_to_end_and_hot_reload() {
+fn test_example_2d_engine_end_to_end_and_hot_reload() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let script_dir = manifest_dir.join("examples/engine_2d");
+    let script_dir = manifest_dir.join("examples/2d_engine");
 
     let before_shapes = SHAPES_2D_COUNT.load(Ordering::Relaxed);
     let before_textures = TEXTURE_OPS_COUNT.load(Ordering::Relaxed);
@@ -1363,13 +1412,13 @@ fn test_example_engine_2d_end_to_end_and_hot_reload() {
 
     let config = RuntimeConfig::new(script_dir).with_watch(false);
     let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
-        .expect("failed to load examples/engine_2d");
+        .expect("failed to load examples/2d_engine");
 
     assert!(host.persist_store().contains("sprite"));
     assert!(host.persist_store().contains("player"));
 
-    host.update(0.016).expect("engine_2d update failed");
-    host.draw().expect("engine_2d draw failed");
+    host.update(0.016).expect("2d_engine update failed");
+    host.draw().expect("2d_engine draw failed");
 
     assert!(host.last_error().is_none());
     assert!(SHAPES_2D_COUNT.load(Ordering::Relaxed) >= before_shapes + 12);
@@ -1378,18 +1427,18 @@ fn test_example_engine_2d_end_to_end_and_hot_reload() {
 
     match host.try_reload() {
         ReloadStatus::Reloaded => {}
-        other => panic!("expected Reloaded on examples/engine_2d, got {other:?}"),
+        other => panic!("expected Reloaded on examples/2d_engine, got {other:?}"),
     }
     host.update(0.016)
-        .expect("engine_2d post-reload update failed");
-    host.draw().expect("engine_2d post-reload draw failed");
+        .expect("2d_engine post-reload update failed");
+    host.draw().expect("2d_engine post-reload draw failed");
     assert!(host.last_error().is_none());
 }
 
 #[test]
-fn test_example_basic_3d_multi_module_and_camera_scope() {
+fn test_example_3d_basic_multi_module_and_camera_scope() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let script_dir = manifest_dir.join("examples/basic_3d");
+    let script_dir = manifest_dir.join("examples/3d_basic");
 
     let before_clear = CLEAR_BG_COUNT.load(Ordering::Relaxed);
     let before_cam = CAMERA_OPS_COUNT.load(Ordering::Relaxed);
@@ -1398,7 +1447,7 @@ fn test_example_basic_3d_multi_module_and_camera_scope() {
 
     let config = RuntimeConfig::new(script_dir).with_watch(false);
     let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
-        .expect("failed to load examples/basic_3d");
+        .expect("failed to load examples/3d_basic");
 
     // Verify init populated PersistStore
     assert!(host.persist_store().contains("cam-yaw"));
@@ -1406,10 +1455,10 @@ fn test_example_basic_3d_multi_module_and_camera_scope() {
     assert!(host.persist_store().contains("cam-dist"));
 
     // Simulate two frames of update + draw
-    host.update(0.05).expect("basic_3d frame 1 update failed");
-    host.draw().expect("basic_3d frame 1 draw failed");
-    host.update(0.05).expect("basic_3d frame 2 update failed");
-    host.draw().expect("basic_3d frame 2 draw failed");
+    host.update(0.05).expect("3d_basic frame 1 update failed");
+    host.draw().expect("3d_basic frame 1 draw failed");
+    host.update(0.05).expect("3d_basic frame 2 update failed");
+    host.draw().expect("3d_basic frame 2 draw failed");
 
     assert!(host.last_error().is_none());
     assert!(CLEAR_BG_COUNT.load(Ordering::Relaxed) >= before_clear + 2);
@@ -1421,9 +1470,9 @@ fn test_example_basic_3d_multi_module_and_camera_scope() {
     // Force a hot reload and verify state is preserved across Engine rebuilds
     match host.try_reload() {
         ReloadStatus::Reloaded => {}
-        other => panic!("expected Reloaded on examples/basic_3d, got {other:?}"),
+        other => panic!("expected Reloaded on examples/3d_basic, got {other:?}"),
     }
-    host.update(0.05).expect("basic_3d post-reload update failed");
-    host.draw().expect("basic_3d post-reload draw failed");
+    host.update(0.05).expect("3d_basic post-reload update failed");
+    host.draw().expect("3d_basic post-reload draw failed");
     assert!(host.last_error().is_none());
 }

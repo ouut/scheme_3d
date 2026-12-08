@@ -1,4 +1,4 @@
-;; examples/basic_3d/scene.scm
+;; examples/3d_basic/scene.scm
 ;; 3D scene rendering module
 
 (require-builtin macroquad)
