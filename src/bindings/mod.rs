@@ -5,6 +5,7 @@ pub mod color;
 pub mod input;
 pub mod material;
 pub mod math;
+pub mod mesh3d;
 pub mod models3d;
 pub mod random;
 pub mod shapes2d;

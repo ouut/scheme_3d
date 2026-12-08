@@ -9,6 +9,6 @@ pub use runtime::{
     ScriptHost, ScriptWatcher,
 };
 pub use types::{
-    MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial, MqProjection, MqRect, MqRenderTarget,
-    MqTexture, MqVec2, MqVec3,
+    MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial, MqMesh, MqProjection, MqRect,
+    MqRenderTarget, MqTexture, MqVec2, MqVec3,
 };

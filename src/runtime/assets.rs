@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use macroquad::material::Material;
+use macroquad::models::Mesh;
 use macroquad::text::Font;
 use macroquad::texture::{RenderTarget, Texture2D};
 
 /// Host-side thread-local cache for GPU/rendering resources (`Texture2D`, `RenderTarget`,
-/// `Font`, `Material`). Lives outside the Steel VM heap so hot-reloading scripts reuses
+/// `Font`, `Material`, `Mesh`). Lives outside the Steel VM heap so hot-reloading scripts reuses
 /// already-loaded assets by path without leaking GPU memory.
 #[derive(Default)]
 struct AssetRegistry {
@@ -19,6 +20,7 @@ struct AssetRegistry {
     fonts: HashMap<u64, Font>,
     font_paths: HashMap<PathBuf, u64>,
     materials: HashMap<u64, Material>,
+    meshes: HashMap<u64, Mesh>,
 }
 
 impl AssetRegistry {
@@ -190,6 +192,23 @@ pub fn with_material<R>(id: u64, f: impl FnOnce(&Material) -> R) -> Option<R> {
 
 pub fn remove_material(id: u64) -> bool {
     ASSETS.with(|a| a.borrow_mut().materials.remove(&id).is_some())
+}
+
+pub fn insert_mesh(mesh: Mesh) -> u64 {
+    ASSETS.with(|a| {
+        let mut reg = a.borrow_mut();
+        let id = reg.alloc_id();
+        reg.meshes.insert(id, mesh);
+        id
+    })
+}
+
+pub fn with_mesh<R>(id: u64, f: impl FnOnce(&Mesh) -> R) -> Option<R> {
+    ASSETS.with(|a| a.borrow().meshes.get(&id).map(f))
+}
+
+pub fn remove_mesh(id: u64) -> bool {
+    ASSETS.with(|a| a.borrow_mut().meshes.remove(&id).is_some())
 }
 
 #[cfg(test)]

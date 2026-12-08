@@ -330,6 +330,21 @@ impl Custom for MqMaterial {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MqMesh(pub u64);
+
+impl Custom for MqMesh {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!("#<mesh #{}>", self.0)))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
 pub fn register_types(module: &mut BuiltInModule) {
     module
         .register_type::<MqVec2>("vec2?")
@@ -340,6 +355,7 @@ pub fn register_types(module: &mut BuiltInModule) {
         .register_type::<MqRenderTarget>("render-target?")
         .register_type::<MqFont>("font?")
         .register_type::<MqMaterial>("material?")
+        .register_type::<MqMesh>("mesh?")
         .register_type::<MqCamera2D>("camera-2d?")
         .register_type::<MqCamera3D>("camera-3d?");
 }
