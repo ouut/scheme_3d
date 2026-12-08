@@ -3,7 +3,8 @@
 (provide with-camera-3d
          with-camera-2d
          with-transform
-         with-scissor)
+         with-scissor
+         with-material)
 
 (define (with-camera-3d cam thunk)
   (push-camera-state)
@@ -49,4 +50,15 @@
                  (lambda ()
                    (thunk)))])
     (clear-scissor-rect)
+    result))
+
+(define (with-material mat thunk)
+  (use-material mat)
+  (let ([result (call-with-exception-handler
+                 (lambda (err)
+                   (use-default-material)
+                   (raise-error err))
+                 (lambda ()
+                   (thunk)))])
+    (use-default-material)
     result))
