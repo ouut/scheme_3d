@@ -143,6 +143,41 @@ pub fn register(module: &mut BuiltInModule) {
                 cam.z_far = z_far;
                 Ok(())
             },
+        )
+        .register_fn(
+            "camera-3d-set-render-target!",
+            |cam: SteelVal, rt: SteelVal| -> Result<()> {
+                let target_id = match &rt {
+                    SteelVal::BoolV(false) | SteelVal::Void => None,
+                    other => Some(MqRenderTarget::from_steelval(other)?.0),
+                };
+                let mut cam = MqCamera3D::as_mut_ref(&cam)?;
+                cam.render_target = target_id;
+                Ok(())
+            },
+        )
+        .register_fn(
+            "camera-3d-world->screen",
+            |cam: SteelVal, world_pt: SteelVal| -> Result<SteelVal> {
+                let cam = MqCamera3D::as_ref(&cam)?;
+                let pt = steel_to_vec3(&world_pt)?;
+                let w = macroquad::window::screen_width();
+                let h = macroquad::window::screen_height();
+                vec2_into_steelval(cam.world_to_screen(pt, w, h))
+            },
+        )
+        .register_fn(
+            "camera-3d-screen->ray",
+            |cam: SteelVal, screen_pt: SteelVal| -> Result<SteelVal> {
+                let cam = MqCamera3D::as_ref(&cam)?;
+                let pt = steel_to_vec2(&screen_pt)?;
+                let w = macroquad::window::screen_width();
+                let h = macroquad::window::screen_height();
+                let (origin, dir) = cam.screen_to_ray(pt, w, h);
+                Ok(SteelVal::ListV(
+                    vec![vec3_into_steelval(origin)?, vec3_into_steelval(dir)?].into(),
+                ))
+            },
         );
 
     module
