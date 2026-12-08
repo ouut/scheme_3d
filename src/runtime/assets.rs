@@ -57,6 +57,28 @@ pub fn resolve_asset_path(raw: &str) -> PathBuf {
     })
 }
 
+/// Reads asset bytes from disk on desktop (with fallback to embedded WASM bundle),
+/// or directly from the embedded compile-time bundle on `wasm32`.
+/// Returns `(bytes, cache_key_path)`.
+pub fn read_asset_bytes(raw: &str) -> Result<(Vec<u8>, PathBuf), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let resolved = resolve_asset_path(raw);
+        if resolved.is_file() {
+            let canonical = std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+            let bytes = std::fs::read(&resolved)
+                .map_err(|e| format!("failed to read {:?}: {e}", resolved))?;
+            return Ok((bytes, canonical));
+        }
+    }
+
+    if let Some(bytes) = crate::runtime::loader::embedded_asset_bytes(raw) {
+        return Ok((bytes.to_vec(), PathBuf::from(format!("embedded://{raw}"))));
+    }
+
+    Err(format!("asset not found: {raw:?}"))
+}
+
 pub fn cached_texture_id(canonical_path: &Path) -> Option<u64> {
     ASSETS.with(|a| a.borrow().texture_paths.get(canonical_path).copied())
 }

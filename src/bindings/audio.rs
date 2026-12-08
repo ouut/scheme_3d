@@ -68,24 +68,21 @@ mod backend {
             .register_fn("audio-enabled?", || -> bool { true })
             .register_fn("load-sound", |path: SteelVal| -> Result<SteelVal> {
                 let raw = steel_to_symbol_or_str(&path)?;
-                let resolved = assets::resolve_asset_path(&raw);
-                let canonical =
-                    std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+                let (bytes, cache_key) = assets::read_asset_bytes(&raw).map_err(|e| {
+                    steel::SteelErr::new(
+                        steel::rerrs::ErrorKind::Io,
+                        format!("load-sound: {e}"),
+                    )
+                })?;
 
-                if let Some(id) = SOUNDS.with(|s| s.borrow().paths.get(&canonical).copied()) {
+                if let Some(id) = SOUNDS.with(|s| s.borrow().paths.get(&cache_key).copied()) {
                     return MqSound(id).into_steelval();
                 }
 
-                let bytes = std::fs::read(&resolved).map_err(|e| {
-                    steel::SteelErr::new(
-                        steel::rerrs::ErrorKind::Io,
-                        format!("load-sound: failed to read {:?}: {}", resolved, e),
-                    )
-                })?;
                 let sound = block_on_sync(load_sound_from_bytes(&bytes)).map_err(|e| {
                     steel::SteelErr::new(
                         steel::rerrs::ErrorKind::Generic,
-                        format!("load-sound: failed to decode {:?}: {}", resolved, e),
+                        format!("load-sound: failed to decode {:?}: {}", raw, e),
                     )
                 })?;
 
@@ -94,7 +91,7 @@ mod backend {
                     reg.next_id += 1;
                     let id = reg.next_id;
                     reg.sounds.insert(id, sound);
-                    reg.paths.insert(canonical, id);
+                    reg.paths.insert(cache_key, id);
                     id
                 });
                 MqSound(id).into_steelval()

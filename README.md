@@ -109,6 +109,23 @@ cargo run --release -- examples/engine_2d
 
 ---
 
+## WASM 浏览器打包与预览
+
+`scheme_3d` 支持将任意 Scheme 项目目录（包含多文件 `.scm` 与图片/字体等静态资源）打包为纯静态 WebAssembly 网页，直接部署到 GitHub Pages / itch.io / Vercel：
+
+```bash
+# 一键打包默认 2D 引擎示例 (examples/engine_2d -> dist/wasm)
+./scripts/build_wasm.sh
+
+# 或指定任意项目目录与输出目录（例如 3D 示例）
+./scripts/build_wasm.sh examples/basic_3d dist/wasm_3d
+
+# 启动本地静态服务器在浏览器预览
+python3 -m http.server 8080 --directory dist/wasm
+```
+
+---
+
 ## 开发与测试
 
 ```bash
