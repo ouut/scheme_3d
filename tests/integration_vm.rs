@@ -12,9 +12,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use macroquad::math::Vec2;
 use scheme_3d::runtime::{PersistStore, ReloadStatus, RuntimeConfig, ScriptHost};
 use scheme_3d::types::{
-    steel_to_bool, steel_to_color, steel_to_f32, steel_to_optional_rect, steel_to_optional_vec2,
-    steel_to_symbol_or_str, steel_to_u32, steel_to_usize, steel_to_vec2, steel_to_vec2_list,
-    steel_to_vec3, vec2_into_steelval, IntoSteelVal, MqCamera2D, MqCamera3D, MqTexture,
+    steel_to_bool, steel_to_color, steel_to_f32, steel_to_i32, steel_to_optional_f32,
+    steel_to_optional_rect, steel_to_optional_vec2, steel_to_symbol_or_str, steel_to_u32,
+    steel_to_u8, steel_to_usize, steel_to_vec2, steel_to_vec2_list, steel_to_vec3,
+    vec2_into_steelval, IntoSteelVal, MqCamera2D, MqCamera3D, MqMaterial, MqRenderTarget,
+    MqTexture,
 };
 use scheme_3d::{build_macroquad_module, PRELUDE_SCM};
 use steel::rvals::{AsRefSteelVal, Result as SteelResult, SteelVal};
@@ -648,8 +650,434 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
             Ok(())
         },
     );
+    m.register_fn(
+        "draw-texture",
+        |tex: SteelVal, x: SteelVal, y: SteelVal, color: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqTexture::as_ref(&tex)?,
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_color(&color)?,
+            );
+            TEXTURE_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn("texture-width", |tex: SteelVal| -> SteelResult<f64> {
+        let _ = MqTexture::as_ref(&tex)?;
+        Ok(8.0)
+    });
+    m.register_fn("texture-height", |tex: SteelVal| -> SteelResult<f64> {
+        let _ = MqTexture::as_ref(&tex)?;
+        Ok(4.0)
+    });
+    m.register_fn("texture-size", |tex: SteelVal| -> SteelResult<SteelVal> {
+        let _ = MqTexture::as_ref(&tex)?;
+        vec2_into_steelval(Vec2::new(8.0, 4.0))
+    });
+    m.register_fn(
+        "set-default-texture-filter!",
+        |mode: SteelVal| -> SteelResult<()> {
+            let _ = steel_to_symbol_or_str(&mode)?;
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "make-render-target",
+        |w: SteelVal, h: SteelVal| -> SteelResult<SteelVal> {
+            let _ = (steel_to_u32(&w)?, steel_to_u32(&h)?);
+            MqRenderTarget(1).into_steelval()
+        },
+    );
+    m.register_fn(
+        "render-target-texture",
+        |rt: SteelVal| -> SteelResult<SteelVal> {
+            let _ = MqRenderTarget::as_ref(&rt)?;
+            MqTexture(2).into_steelval()
+        },
+    );
+    m.register_fn(
+        "render-target-size",
+        |rt: SteelVal| -> SteelResult<SteelVal> {
+            let _ = MqRenderTarget::as_ref(&rt)?;
+            vec2_into_steelval(Vec2::new(320.0, 200.0))
+        },
+    );
+    m.register_fn(
+        "draw-triangle",
+        |v1: SteelVal, v2: SteelVal, v3: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec2(&v1)?,
+                steel_to_vec2(&v2)?,
+                steel_to_vec2(&v3)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-triangle-lines",
+        |v1: SteelVal, v2: SteelVal, v3: SteelVal, t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec2(&v1)?,
+                steel_to_vec2(&v2)?,
+                steel_to_vec2(&v3)?,
+                steel_to_f32(&t)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-ellipse",
+        |x: SteelVal, y: SteelVal, w: SteelVal, h: SteelVal, rot: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_f32(&w)?,
+                steel_to_f32(&h)?,
+                steel_to_f32(&rot)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-ellipse-lines",
+        |x: SteelVal,
+         y: SteelVal,
+         w: SteelVal,
+         h: SteelVal,
+         rot: SteelVal,
+         t: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_f32(&w)?,
+                steel_to_f32(&h)?,
+                steel_to_f32(&rot)?,
+                steel_to_f32(&t)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-arc",
+        |x: SteelVal,
+         y: SteelVal,
+         sides: SteelVal,
+         r: SteelVal,
+         rot: SteelVal,
+         t: SteelVal,
+         arc: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_u8(&sides)?,
+                steel_to_f32(&r)?,
+                steel_to_f32(&rot)?,
+                steel_to_f32(&t)?,
+                steel_to_f32(&arc)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-polyline",
+        |pts: SteelVal, t: SteelVal, c: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_vec2_list(&pts)?,
+                steel_to_f32(&t)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-bezier-quad",
+        |p0: SteelVal,
+         p1: SteelVal,
+         p2: SteelVal,
+         segs: SteelVal,
+         t: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_vec2(&p0)?,
+                steel_to_vec2(&p1)?,
+                steel_to_vec2(&p2)?,
+                steel_to_usize(&segs)?,
+                steel_to_f32(&t)?,
+                steel_to_color(&c)?,
+            );
+            SHAPES_2D_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn("scale-2d", |sx: SteelVal, sy: SteelVal| -> SteelResult<()> {
+        let _ = (steel_to_f32(&sx)?, steel_to_f32(&sy)?);
+        TRANSFORM_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    });
+    m.register_fn("reset-transform", || {
+        TRANSFORM_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+    });
+    m.register_fn(
+        "set-scissor-rect",
+        |x: SteelVal, y: SteelVal, w: SteelVal, h: SteelVal| -> SteelResult<()> {
+            let _ = (
+                steel_to_i32(&x)?,
+                steel_to_i32(&y)?,
+                steel_to_i32(&w)?,
+                steel_to_i32(&h)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn("clear-scissor-rect", || {});
+    m.register_fn(
+        "camera-2d-world->screen",
+        |cam: SteelVal, pt: SteelVal| -> SteelResult<SteelVal> {
+            let _ = MqCamera2D::as_ref(&cam)?;
+            vec2_into_steelval(steel_to_vec2(&pt)?)
+        },
+    );
+    m.register_fn(
+        "camera-2d-screen->world",
+        |cam: SteelVal, pt: SteelVal| -> SteelResult<SteelVal> {
+            let _ = MqCamera2D::as_ref(&cam)?;
+            vec2_into_steelval(steel_to_vec2(&pt)?)
+        },
+    );
+    m.register_fn(
+        "load-material",
+        |_v: SteelVal, _f: SteelVal, _u: SteelVal, _t: SteelVal| -> SteelResult<SteelVal> {
+            MqMaterial(1).into_steelval()
+        },
+    );
+    m.register_fn(
+        "material-set-uniform-f32!",
+        |mat: SteelVal, name: SteelVal, v: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_symbol_or_str(&name)?,
+                steel_to_f32(&v)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "material-set-uniform-vec2!",
+        |mat: SteelVal, name: SteelVal, v: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_symbol_or_str(&name)?,
+                steel_to_vec2(&v)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "material-set-uniform-vec3!",
+        |mat: SteelVal, name: SteelVal, v: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_symbol_or_str(&name)?,
+                steel_to_vec3(&v)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "material-set-uniform-vec4!",
+        |mat: SteelVal, name: SteelVal, v: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_symbol_or_str(&name)?,
+                steel_to_color(&v)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "material-set-texture!",
+        |mat: SteelVal, name: SteelVal, tex: SteelVal| -> SteelResult<()> {
+            let _ = (
+                MqMaterial::as_ref(&mat)?,
+                steel_to_symbol_or_str(&name)?,
+                MqTexture::as_ref(&tex)?,
+            );
+            Ok(())
+        },
+    );
+    m.register_fn("use-material", |mat: SteelVal| -> SteelResult<()> {
+        let _ = MqMaterial::as_ref(&mat)?;
+        Ok(())
+    });
+    m.register_fn("use-default-material", || {});
+    m.register_fn(
+        "draw-text-ex",
+        |_txt: String,
+         x: SteelVal,
+         y: SteelVal,
+         _font: SteelVal,
+         sz: SteelVal,
+         sc: SteelVal,
+         rot: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_f32(&sz)?,
+                steel_to_f32(&sc)?,
+                steel_to_f32(&rot)?,
+                steel_to_color(&c)?,
+            );
+            TEXT_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-multiline-text",
+        |_txt: String,
+         x: SteelVal,
+         y: SteelVal,
+         sz: SteelVal,
+         lf: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_f32(&sz)?,
+                steel_to_optional_f32(&lf)?,
+                steel_to_color(&c)?,
+            );
+            TEXT_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "draw-multiline-text-ex",
+        |_txt: String,
+         x: SteelVal,
+         y: SteelVal,
+         _font: SteelVal,
+         sz: SteelVal,
+         lf: SteelVal,
+         c: SteelVal|
+         -> SteelResult<()> {
+            let _ = (
+                steel_to_f32(&x)?,
+                steel_to_f32(&y)?,
+                steel_to_f32(&sz)?,
+                steel_to_optional_f32(&lf)?,
+                steel_to_color(&c)?,
+            );
+            TEXT_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    );
+    m.register_fn(
+        "measure-text",
+        |text: String, font_size: SteelVal| -> SteelResult<SteelVal> {
+            let sz = steel_to_f32(&font_size)?;
+            Ok(SteelVal::ListV(
+                vec![
+                    SteelVal::NumV(text.len() as f64 * sz as f64 * 0.5),
+                    SteelVal::NumV(sz as f64),
+                    SteelVal::NumV(sz as f64 * 0.8),
+                ]
+                .into(),
+            ))
+        },
+    );
+    m.register_fn(
+        "measure-text-ex",
+        |text: String, _font: SteelVal, font_size: SteelVal, scale: SteelVal| -> SteelResult<SteelVal> {
+            let sz = steel_to_f32(&font_size)? * steel_to_f32(&scale)?;
+            Ok(SteelVal::ListV(
+                vec![
+                    SteelVal::NumV(text.len() as f64 * sz as f64 * 0.5),
+                    SteelVal::NumV(sz as f64),
+                    SteelVal::NumV(sz as f64 * 0.8),
+                ]
+                .into(),
+            ))
+        },
+    );
+    m.register_fn("screen-dpi-scale", || -> f64 { 1.0 });
+    m.register_fn("is-quit-requested?", || -> bool { false });
+    m.register_fn("set-fullscreen", |_fs: SteelVal| {});
+    m.register_fn("show-mouse", |_show: SteelVal| {});
+    m.register_fn("set-cursor-grab", |_grab: SteelVal| {});
+    m.register_fn("is-any-key-down?", || -> bool { false });
+    m.register_fn("get-last-key-pressed", || -> SteelVal {
+        SteelVal::BoolV(false)
+    });
+    m.register_fn("get-char-pressed", || -> SteelVal { SteelVal::BoolV(false) });
+    m.register_fn("is-key-released?", |_k: SteelVal| -> bool { false });
+    m.register_fn("is-mouse-button-released?", |_b: SteelVal| -> bool { false });
+    m.register_fn("mouse-position-local", || -> SteelResult<SteelVal> {
+        vec2_into_steelval(Vec2::new(0.0, 0.0))
+    });
 
     m
+}
+
+#[test]
+fn test_all_ten_new_2d_examples_end_to_end() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for rel in [
+        "examples/2d_shapes_gallery",
+        "examples/2d_transforms_and_scissor",
+        "examples/2d_camera_world",
+        "examples/2d_sprites_and_tilemap",
+        "examples/2d_render_target_minimap",
+        "examples/2d_collision_sandbox",
+        "examples/2d_shader_effects",
+        "examples/2d_particles_and_easing",
+        "examples/2d_input_text_and_window",
+        "examples/2d_arcade_breakout",
+    ] {
+        let script_dir = manifest_dir.join(rel);
+        let config = RuntimeConfig::new(script_dir).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .unwrap_or_else(|e| panic!("failed to load {rel}: {e}"));
+
+        host.update(0.016)
+            .unwrap_or_else(|e| panic!("{rel} update failed: {e}"));
+        host.draw()
+            .unwrap_or_else(|e| panic!("{rel} draw failed: {e}"));
+        assert!(
+            host.last_error().is_none(),
+            "{rel} had error: {:?}",
+            host.last_error()
+        );
+
+        match host.try_reload() {
+            ReloadStatus::Reloaded => {}
+            other => panic!("{rel} expected Reloaded, got {other:?}"),
+        }
+        host.update(0.016)
+            .unwrap_or_else(|e| panic!("{rel} post-reload update failed: {e}"));
+        host.draw()
+            .unwrap_or_else(|e| panic!("{rel} post-reload draw failed: {e}"));
+        assert!(host.last_error().is_none());
+    }
 }
 
 #[test]
