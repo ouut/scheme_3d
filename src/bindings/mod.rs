@@ -1,14 +1,17 @@
 pub mod audio;
 pub mod camera;
 pub mod collision2d;
+pub mod collision3d;
 pub mod color;
 pub mod input;
 pub mod material;
 pub mod math;
+pub mod mesh3d;
 pub mod models3d;
 pub mod random;
 pub mod shapes2d;
 pub mod text;
 pub mod texture;
 pub mod transform2d;
+pub mod transform3d;
 pub mod window;

@@ -11,7 +11,7 @@ use steel::stop;
 use crate::types::{
     color_into_steelval, rect_into_steelval, steel_to_f64, steel_to_symbol_or_str,
     vec2_into_steelval, vec3_into_steelval, MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial,
-    MqRect, MqRenderTarget, MqTexture, MqVec2, MqVec3,
+    MqMesh, MqRect, MqRenderTarget, MqTexture, MqVec2, MqVec3,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +33,7 @@ pub enum PersistValue {
     RenderTarget(u64),
     Font(u64),
     Material(u64),
+    Mesh(u64),
     Camera2D(MqCamera2D),
     Camera3D(MqCamera3D),
 }
@@ -120,6 +121,9 @@ pub fn steelval_to_persist(val: &SteelVal) -> Result<PersistValue> {
     if let Ok(m) = MqMaterial::from_steelval(val) {
         return Ok(PersistValue::Material(m.0));
     }
+    if let Ok(mesh) = MqMesh::from_steelval(val) {
+        return Ok(PersistValue::Mesh(mesh.0));
+    }
     if let Ok(cam) = MqCamera2D::from_steelval(val) {
         return Ok(PersistValue::Camera2D(cam));
     }
@@ -199,6 +203,7 @@ pub fn persist_to_steelval(val: &PersistValue) -> Result<SteelVal> {
         PersistValue::RenderTarget(id) => MqRenderTarget(*id).into_steelval(),
         PersistValue::Font(id) => MqFont(*id).into_steelval(),
         PersistValue::Material(id) => MqMaterial(*id).into_steelval(),
+        PersistValue::Mesh(id) => MqMesh(*id).into_steelval(),
         PersistValue::Camera2D(cam) => (*cam).into_steelval(),
         PersistValue::Camera3D(cam) => (*cam).into_steelval(),
     }

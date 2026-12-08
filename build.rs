@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const ASSET_EXTENSIONS: &[&str] = &[
-    "png", "jpg", "jpeg", "bmp", "gif", "ttf", "otf", "wav", "ogg", "glsl", "vert", "frag",
+    "png", "jpg", "jpeg", "bmp", "gif", "ttf", "otf", "wav", "ogg", "glsl", "vert", "frag", "obj",
 ];
 
 fn collect_files(root: &Path, dir: &Path, scm: &mut Vec<(String, PathBuf)>, assets: &mut Vec<(String, PathBuf)>) {
