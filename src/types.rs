@@ -1,6 +1,6 @@
 use macroquad::camera::{Camera2D, Camera3D, Projection};
 use macroquad::color::Color;
-use macroquad::math::{Vec2, Vec3};
+use macroquad::math::{Rect, Vec2, Vec3};
 pub use steel::rvals::{FromSteelVal, IntoSteelVal};
 use steel::rvals::{as_underlying_type, Custom, CustomType, Result, SteelVal};
 use steel::steel_vm::builtin::BuiltInModule;
@@ -89,6 +89,7 @@ pub struct MqCamera2D {
     pub target: Vec2,
     pub offset: Vec2,
     pub viewport: Option<(i32, i32, i32, i32)>,
+    pub render_target: Option<u64>,
 }
 
 impl Default for MqCamera2D {
@@ -100,6 +101,7 @@ impl Default for MqCamera2D {
             target: def.target,
             offset: def.offset,
             viewport: def.viewport,
+            render_target: None,
         }
     }
 }
@@ -111,7 +113,9 @@ impl MqCamera2D {
             zoom: self.zoom,
             target: self.target,
             offset: self.offset,
-            render_target: None,
+            render_target: self
+                .render_target
+                .and_then(crate::runtime::assets::get_render_target),
             viewport: self.viewport,
         }
     }
@@ -200,11 +204,94 @@ impl Custom for MqCamera3D {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MqRect(pub Rect);
+
+impl Custom for MqRect {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!(
+            "#<rect x:{:.2} y:{:.2} w:{:.2} h:{:.2}>",
+            self.0.x, self.0.y, self.0.w, self.0.h
+        )))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MqTexture(pub u64);
+
+impl Custom for MqTexture {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!("#<texture #{}>", self.0)))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MqRenderTarget(pub u64);
+
+impl Custom for MqRenderTarget {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!("#<render-target #{}>", self.0)))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MqFont(pub u64);
+
+impl Custom for MqFont {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!("#<font #{}>", self.0)))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MqMaterial(pub u64);
+
+impl Custom for MqMaterial {
+    fn fmt(&self) -> Option<std::result::Result<String, std::fmt::Error>> {
+        Some(Ok(format!("#<material #{}>", self.0)))
+    }
+
+    fn equality_hint(&self, other: &dyn CustomType) -> bool {
+        as_underlying_type::<Self>(other)
+            .map(|o| self == o)
+            .unwrap_or(false)
+    }
+}
+
 pub fn register_types(module: &mut BuiltInModule) {
     module
         .register_type::<MqVec2>("vec2?")
         .register_type::<MqVec3>("vec3?")
         .register_type::<MqColor>("color?")
+        .register_type::<MqRect>("rect?")
+        .register_type::<MqTexture>("texture?")
+        .register_type::<MqRenderTarget>("render-target?")
+        .register_type::<MqFont>("font?")
+        .register_type::<MqMaterial>("material?")
         .register_type::<MqCamera2D>("camera-2d?")
         .register_type::<MqCamera3D>("camera-3d?");
 }
@@ -432,4 +519,33 @@ pub fn vec3_into_steelval(v: Vec3) -> Result<SteelVal> {
 
 pub fn color_into_steelval(c: Color) -> Result<SteelVal> {
     MqColor(c).into_steelval()
+}
+
+pub fn steel_to_rect(val: &SteelVal) -> Result<Rect> {
+    if let Ok(r) = MqRect::from_steelval(val) {
+        return Ok(r.0);
+    }
+    if let Some(elems) = sequence_elements(val) {
+        if elems.len() == 4 {
+            return Ok(Rect::new(
+                steel_to_f32(&elems[0])?,
+                steel_to_f32(&elems[1])?,
+                steel_to_f32(&elems[2])?,
+                steel_to_f32(&elems[3])?,
+            ));
+        }
+        stop!(ConversionError => "expected rect or 4-element list/vector (x y w h), got {} elements", elems.len());
+    }
+    stop!(TypeMismatch => "expected rect or 4-element list/vector (x y w h), found: {}", val)
+}
+
+pub fn steel_to_optional_rect(val: &SteelVal) -> Result<Option<Rect>> {
+    match val {
+        SteelVal::BoolV(false) | SteelVal::Void => Ok(None),
+        other => Ok(Some(steel_to_rect(other)?)),
+    }
+}
+
+pub fn rect_into_steelval(r: Rect) -> Result<SteelVal> {
+    MqRect(r).into_steelval()
 }

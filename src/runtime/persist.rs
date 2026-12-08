@@ -9,8 +9,9 @@ use steel::steel_vm::register_fn::RegisterFn;
 use steel::stop;
 
 use crate::types::{
-    color_into_steelval, steel_to_f64, steel_to_symbol_or_str, vec2_into_steelval,
-    vec3_into_steelval, MqCamera2D, MqCamera3D, MqColor, MqVec2, MqVec3,
+    color_into_steelval, rect_into_steelval, steel_to_f64, steel_to_symbol_or_str,
+    vec2_into_steelval, vec3_into_steelval, MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial,
+    MqRect, MqRenderTarget, MqTexture, MqVec2, MqVec3,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -27,6 +28,11 @@ pub enum PersistValue {
     Vec2([f32; 2]),
     Vec3([f32; 3]),
     Color([f32; 4]),
+    Rect([f32; 4]),
+    Texture(u64),
+    RenderTarget(u64),
+    Font(u64),
+    Material(u64),
     Camera2D(MqCamera2D),
     Camera3D(MqCamera3D),
 }
@@ -98,6 +104,21 @@ pub fn steelval_to_persist(val: &SteelVal) -> Result<PersistValue> {
     }
     if let Ok(c) = MqColor::from_steelval(val) {
         return Ok(PersistValue::Color([c.0.r, c.0.g, c.0.b, c.0.a]));
+    }
+    if let Ok(r) = MqRect::from_steelval(val) {
+        return Ok(PersistValue::Rect([r.0.x, r.0.y, r.0.w, r.0.h]));
+    }
+    if let Ok(t) = MqTexture::from_steelval(val) {
+        return Ok(PersistValue::Texture(t.0));
+    }
+    if let Ok(rt) = MqRenderTarget::from_steelval(val) {
+        return Ok(PersistValue::RenderTarget(rt.0));
+    }
+    if let Ok(f) = MqFont::from_steelval(val) {
+        return Ok(PersistValue::Font(f.0));
+    }
+    if let Ok(m) = MqMaterial::from_steelval(val) {
+        return Ok(PersistValue::Material(m.0));
     }
     if let Ok(cam) = MqCamera2D::from_steelval(val) {
         return Ok(PersistValue::Camera2D(cam));
@@ -171,6 +192,13 @@ pub fn persist_to_steelval(val: &PersistValue) -> Result<SteelVal> {
         PersistValue::Vec2([x, y]) => vec2_into_steelval(Vec2::new(*x, *y)),
         PersistValue::Vec3([x, y, z]) => vec3_into_steelval(Vec3::new(*x, *y, *z)),
         PersistValue::Color([r, g, b, a]) => color_into_steelval(Color::new(*r, *g, *b, *a)),
+        PersistValue::Rect([x, y, w, h]) => {
+            rect_into_steelval(macroquad::math::Rect::new(*x, *y, *w, *h))
+        }
+        PersistValue::Texture(id) => MqTexture(*id).into_steelval(),
+        PersistValue::RenderTarget(id) => MqRenderTarget(*id).into_steelval(),
+        PersistValue::Font(id) => MqFont(*id).into_steelval(),
+        PersistValue::Material(id) => MqMaterial(*id).into_steelval(),
         PersistValue::Camera2D(cam) => (*cam).into_steelval(),
         PersistValue::Camera3D(cam) => (*cam).into_steelval(),
     }

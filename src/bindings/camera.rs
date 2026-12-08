@@ -6,7 +6,8 @@ use steel::stop;
 
 use crate::types::{
     steel_to_f32, steel_to_optional_f32, steel_to_symbol_or_str, steel_to_vec2, steel_to_vec3,
-    vec2_into_steelval, vec3_into_steelval, MqCamera2D, MqCamera3D, MqProjection,
+    vec2_into_steelval, vec3_into_steelval, FromSteelVal, MqCamera2D, MqCamera3D, MqProjection,
+    MqRenderTarget,
 };
 
 fn parse_projection(val: &SteelVal) -> Result<MqProjection> {
@@ -158,6 +159,7 @@ pub fn register(module: &mut BuiltInModule) {
                     rotation: steel_to_f32(&rotation)?,
                     offset: steel_to_vec2(&offset)?,
                     viewport: None,
+                    render_target: None,
                 };
                 cam.into_steelval()
             },
@@ -214,6 +216,18 @@ pub fn register(module: &mut BuiltInModule) {
                 let v = steel_to_vec2(&offset)?;
                 let mut cam = MqCamera2D::as_mut_ref(&cam)?;
                 cam.offset = v;
+                Ok(())
+            },
+        )
+        .register_fn(
+            "camera-2d-set-render-target!",
+            |cam: SteelVal, rt: SteelVal| -> Result<()> {
+                let target_id = match &rt {
+                    SteelVal::BoolV(false) | SteelVal::Void => None,
+                    other => Some(MqRenderTarget::from_steelval(other)?.0),
+                };
+                let mut cam = MqCamera2D::as_mut_ref(&cam)?;
+                cam.render_target = target_id;
                 Ok(())
             },
         )
