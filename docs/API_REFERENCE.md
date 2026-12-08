@@ -22,6 +22,7 @@
 14. [2D 纹理、精灵图集与离屏画布 API (Textures & RenderTarget)](#14-2d-纹理精灵图集与离屏画布-api-textures--rendertarget)
 15. [2D 碰撞检测与随机数 API (Collision & Random)](#15-2d-碰撞检测与随机数-api-collision--random)
 16. [自定义 GLSL 材质与音频 API (Materials & Audio)](#16-自定义-glsl-材质与音频-api-materials--audio)
+17. [WASM 浏览器打包与嵌入式资源加载 (WASM Packaging)](#17-wasm-浏览器打包与嵌入式资源加载-wasm-packaging)
 
 ---
 
@@ -124,8 +125,8 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 - **键名类型 (`key`)**：接受符号（如 `'yaw`）或字符串（如 `"yaw"`）。
 - **支持持久化的值类型 (`val`)**：
   - 基础标量：`bool` (`#t`/`#f`)、`int`、`float`、`string`、`symbol`
-  - 原生图形类型：`MqVec2`、`MqVec3`、`MqColor`、`MqCamera2D`、`MqCamera3D`
-  - 复合容器：任意嵌套的上述类型列表 `list` 或向量 `vector`
+  - 原生图形与资源句柄类型：`MqVec2`、`MqVec3`、`MqColor`、`MqRect`、`MqTexture`、`MqRenderTarget`、`MqFont`、`MqMaterial`、`MqCamera2D`、`MqCamera3D`
+  - 复合容器：任意嵌套的上述类型列表 `list`、向量 `vector` 或哈希表 `hash`
 
 ### 函数列表
 
@@ -302,6 +303,7 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 | `(camera-2d? cam)` | 判断是否为 `MqCamera2D` 对象 |
 | `(camera-2d-target cam)` / `(camera-2d-zoom cam)` / `(camera-2d-rotation cam)` / `(camera-2d-offset cam)` | 读取 2D 相机属性 |
 | `(camera-2d-set-target! cam target)` / `(camera-2d-set-zoom! cam zoom)` / `(camera-2d-set-rotation! cam rot)` / `(camera-2d-set-offset! cam offset)` | 原地修改 2D 相机属性并返回 `cam` |
+| `(camera-2d-set-render-target! cam rt)` | 绑定离屏渲染目标 `MqRenderTarget`（传 `#f` 恢复默认屏幕输出） |
 | `(camera-2d-world->screen cam pt)` | 将 2D 世界坐标 `pt` (`Vec2`) 转换为屏幕像素坐标 (`MqVec2`) |
 | `(camera-2d-screen->world cam pt)` | 将屏幕像素坐标 `pt` (`Vec2`) 转换为 2D 世界坐标 (`MqVec2`) |
 
@@ -516,3 +518,18 @@ scheme_3d [OPTIONS] [SCRIPT_DIR]
 | `(load-sound path)` / `(sound? x)` / `(unload-sound! snd)` | 同步加载/卸载音频文件（按路径缓存） |
 | `(play-sound snd looped? volume)` | 播放音频（`looped?` 为布尔值，`volume` 为 `0.0 ~ 1.0`） |
 | `(stop-sound snd)` / `(set-sound-volume! snd volume)` | 停止播放或动态调节音量 |
+
+---
+
+## 17. WASM 浏览器打包与嵌入式资源加载 (WASM Packaging)
+
+`scheme_3d` 支持通过 `build.rs` 与 `scripts/build_wasm.sh` 将任意 Scheme 项目目录编译打包为纯静态 WebAssembly 网页：
+
+- **构建脚本**：`./scripts/build_wasm.sh [SCRIPT_DIR] [OUT_DIR]`（默认打包 `examples/engine_2d` 至 `dist/wasm`）
+- **环境变量**：
+  - `SCHEME3D_WASM_PROJECT`：指定编译期递归嵌入的 Scheme 项目目录（包含所有 `.scm` 多文件模块及 `.png`/`.jpg`/`.jpeg`/`.bmp`/`.gif`/`.ttf`/`.otf`/`.wav`/`.ogg`/`.glsl`/`.vert`/`.frag` 资产）
+  - `SCHEME3D_WASM_PROFILE`：设为 `release`（默认）或 `debug`
+- **资产与模块兼容**：
+  - 浏览器端自动使用 `MapSourceModuleResolver` 解析所有嵌入的 `.scm` 子模块，`(require "camera.scm")` 与 `(require "camera")` 均与桌面端一致；
+  - `(load-texture path)`、`(load-ttf-font path)`、`(load-sound path)` 在 WASM 端自动从嵌入式字节流同步读取并缓存，无需修改任何 Scheme 脚本代码；
+  - 输出目录包含 `index.html`、`scheme_3d.wasm`、`mq_js_bundle.js`（Macroquad 官方运行时）与 `wbindgen_shim.js`（`steel-core` 的 `wasm-bindgen` 兼容层），可直接部署到 GitHub Pages / itch.io / Vercel 等任意静态托管平台。
