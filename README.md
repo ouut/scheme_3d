@@ -132,9 +132,110 @@ cargo run --release -- examples/<示例目录名>
 
 ---
 
-## WASM 浏览器打包与预览
+## 浏览器 WebSocket 热更新服务器 (`scheme_3d_serve`)
 
-`scheme_3d` 支持将任意 Scheme 项目目录（包含多文件 `.scm`、图片、字体与 `.obj` 模型）打包为纯静态 WebAssembly 网页，直接部署到 GitHub Pages / itch.io / Vercel：
+除了桌面原生版 `scheme_3d`，自 `v0.4.0` 起还提供单文件 WebAssembly 热更新开发服务器 **`scheme_3d_serve`**：
+它把前端页面、JS 运行时和 `scheme_3d_web.wasm` 全部内嵌在一个二进制中；启动时指向本地任意 Scheme 项目目录，在浏览器打开页面即可实时运行并**通过 WebSocket 无刷新热更新代码与资源**（无需重新编译 WASM）。
+
+### 1. 直接运行（GitHub Releases）
+
+从 [GitHub Releases](../../releases) 下载对应平台压缩包后，解压即可得到桌面版 `scheme_3d` 与浏览器热更版 `scheme_3d_serve`：
+
+```bash
+# 启动 Web 热更新服务器（默认监听 http://127.0.0.1:8080）
+./scheme_3d_serve examples/3d_basic
+
+# 指定端口、监听地址与自定义入口脚本
+./scheme_3d_serve examples/2d_engine --host 0.0.0.0 --port 3000 --entry main.scm
+```
+
+### 2. 从源码构建单文件 `scheme_3d_serve`
+
+```bash
+# 一键两阶段构建（先编 scheme_3d_web.wasm，若本机有 wasm-opt 自动压缩，再内嵌编译 scheme_3d_serve）
+./scripts/build_serve.sh
+
+# 如需快速调试构建（debug profile）
+SCHEME3D_SERVE_PROFILE=debug ./scripts/build_serve.sh
+
+# 运行构建好的单文件二进制
+./target/release/scheme_3d_serve examples/2d_engine --port 8080
+```
+
+### 3. 命令行参数 (`scheme_3d_serve`)
+
+```text
+Usage: scheme_3d_serve [OPTIONS] [SCRIPT_DIR]
+
+Arguments:
+  [SCRIPT_DIR]          Directory containing Scheme scripts and project assets [default: .]
+
+Options:
+      --entry <ENTRY>   Entry Scheme file relative to script_dir [default: main.scm]
+      --host <HOST>     Bind host address [default: 127.0.0.1]
+  -p, --port <PORT>     Bind TCP port [default: 8080]
+  -h, --help            Print help
+  -V, --version         Print version
+```
+
+### 4. 热更新机制与支持的文件类型
+
+- **监听范围（递归，80ms 防抖）**：
+  - **Scheme 脚本**：`.scm`
+  - **静态资源**：图片（`.png` / `.jpg` / `.jpeg` / `.bmp` / `.gif` / `.webp`）、字体（`.ttf` / `.otf`）、音频（`.wav` / `.ogg` / `.mp3`）、Shader（`.glsl` / `.vert` / `.frag`）、3D 模型（`.obj` / `.mtl`）、数据文件（`.json` / `.txt` / `.csv`）
+- **工作原理**：
+  1. 浏览器打开页面后，前端通过 `GET /api/manifest` 获取项目清单，并发 `fetch` 拉取全部 `.scm` 和资源文件写入 WASM 内存（`virtual_modules` 与动态内存资产表），确保 Scheme 侧的同步 API（如 `(load-texture ...)`、`(load-obj ...)`）零延迟生效。
+  2. 本地修改任意 `.scm` 或资源文件后，服务端通过 `WS /ws` 推送增量变更清单：
+     - **脚本变更**：拉取新文本 → 双缓冲构建新 Steel VM → 调用 `(on-reload)` → 保留 `PersistStore` 状态原子切换（若出错则保持旧 VM 运行并在页面顶部显示错误提示）。
+     - **资源变更**：拉取新字节覆盖 WASM 内存资产 → 自动失效对应路径的旧 GPU 纹理/字体缓存 → 触发热重载，画面中的贴图/模型/Shader 实时刷新。
+  3. 浏览器右上角 HUD 显示实时连接/重载状态，点击 **Hard Reset** 可清空 `PersistStore` 与 GPU 资源缓存并重新执行 `(init)`。
+
+### 5. HTTP / WebSocket 接口一览
+
+| 路径 | 说明 |
+| :--- | :--- |
+| `GET /` / `/index.html` | 内嵌的 WebAssembly 画布页面与热更新 HUD |
+| `GET /app.wasm` | 内嵌的 `application/wasm` 客户端二进制 |
+| `GET /mq_js_bundle.js`、`/wbindgen_shim.js`、`/hot_reload.js` | Macroquad / Steel 兼容垫片与 WebSocket 同步桥接脚本 |
+| `GET /api/manifest` | 返回当前项目的 JSON 清单 `{ entry_file, scm_files, asset_files }` |
+| `GET /files/*path` | 安全读取项目目录内文件（内置路径穿越校验） |
+| `GET /ws` | WebSocket 热更新推送通道（JSON 增量事件 / lag 时自动降级 `full_sync`） |
+
+### 6. 作为库被上游项目复用（例如 `scheme_engine`）
+
+`scheme_3d` 将浏览器热更新能力完全库化，上游项目无需复制任何前端 HTML/JS 或 Server 代码：
+
+1. **在浏览器 WASM 入口复用热更新主循环**（`default-features = false`，零额外依赖）：
+   ```rust
+   use scheme_3d::{build_macroquad_module, run_web_hot_reload_loop, HostExtension, PRELUDE_SCM};
+
+   // 传入自定义 HostExtension（如 scheme_net），即可复用整套浏览器 WS 热更新与资源同步
+   macroquad::Window::from_config(
+       conf,
+       run_web_hot_reload_loop(PRELUDE_SCM, build_macroquad_module, my_extensions),
+   );
+   ```
+2. **在服务端复用 HTTP + WebSocket Dev Server**（开启 `features = ["serve"]`）：
+   ```rust
+   use std::borrow::Cow;
+   use std::path::PathBuf;
+   use scheme_3d::serve::{run_dev_server, DevServerConfig};
+
+   const MY_CUSTOM_WASM: &[u8] = include_bytes!("path/to/my_engine_web.wasm");
+
+   let cfg = DevServerConfig::new(PathBuf::from("./game"), Cow::Borrowed(MY_CUSTOM_WASM))
+       .with_entry_file("client.scm")
+       .with_host("127.0.0.1")
+       .with_port(8080);
+
+   run_dev_server(cfg).await?;
+   ```
+
+---
+
+## WASM 静态网页打包（无服务端）
+
+如果你希望将某个固定项目打包为纯静态网页（直接部署到 GitHub Pages / itch.io / Vercel，无需运行 `scheme_3d_serve`）：
 
 ```bash
 # 一键打包默认 2D 引擎示例 (examples/2d_engine -> dist/wasm)
@@ -155,6 +256,16 @@ python3 -m http.server 8080 --directory dist/wasm
 # 运行全部单元测试与无头 VM 集成测试
 cargo test
 
-# 运行 Clippy 静态检查
+# 运行纯库模式测试（不带 cli / serve）
+cargo test --no-default-features --lib
+
+# 运行 Web 热更新 Server 模块测试
+cargo test --features serve --lib
+
+# 运行 Clippy 静态检查（默认与 serve 特性）
 cargo clippy --all-targets -- -D warnings
+cargo clippy --features serve --all-targets -- -D warnings
+
+# 检查 WASM 客户端编译
+cargo check --no-default-features --target wasm32-unknown-unknown --bin scheme_3d_web
 ```
