@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0"
 default = ["cli"]
 cli = ["dep:clap"]
 audio = ["macroquad/audio"]
+serve = ["dep:tokio", "dep:axum", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
@@ -18,11 +19,24 @@ steel-derive = "0.8.3"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 clap = { version = "4", features = ["derive"], optional = true }
 notify = "6"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "net", "time"], optional = true }
+axum = { version = "0.7", features = ["ws"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 
 [[bin]]
 name = "scheme_3d"
 path = "src/main.rs"
 required-features = ["cli"]
+
+[[bin]]
+name = "scheme_3d_web"
+path = "src/bin/scheme_3d_web.rs"
+
+[[bin]]
+name = "scheme_3d_serve"
+path = "src/bin/scheme_3d_serve.rs"
+required-features = ["serve", "cli"]
 
 [profile.dev.package."*"]
 opt-level = 3

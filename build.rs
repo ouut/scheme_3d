@@ -110,4 +110,32 @@ fn main() {
     code.push_str("];\n");
 
     fs::write(&out_file, code).expect("failed to write wasm_bundle.rs");
+
+    // Optional prebuilt WASM client binary for `scheme_3d_serve`.
+    println!("cargo:rerun-if-env-changed=SCHEME3D_WEB_WASM");
+    let web_wasm_out = out_dir.join("embedded_web_wasm.rs");
+    let web_wasm_code = match env::var("SCHEME3D_WEB_WASM")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    {
+        Some(raw) => {
+            let p = PathBuf::from(&raw);
+            let abs = if p.is_absolute() {
+                p
+            } else {
+                PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join(p)
+            };
+            if !abs.is_file() {
+                panic!(
+                    "SCHEME3D_WEB_WASM points to {:?}, which does not exist. Build it first with `./scripts/build_serve.sh`.",
+                    abs
+                );
+            }
+            println!("cargo:rerun-if-changed={}", abs.display());
+            let abs_str = abs.to_string_lossy().replace('\\', "/");
+            format!("pub const EMBEDDED_WEB_WASM: &[u8] = include_bytes!({:?});\n", abs_str)
+        }
+        None => "pub const EMBEDDED_WEB_WASM: &[u8] = &[];\n".to_string(),
+    };
+    fs::write(&web_wasm_out, web_wasm_code).expect("failed to write embedded_web_wasm.rs");
 }
