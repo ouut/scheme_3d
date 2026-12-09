@@ -14,6 +14,7 @@ use macroquad::texture::{RenderTarget, Texture2D};
 struct AssetRegistry {
     base_dir: Option<PathBuf>,
     next_id: u64,
+    memory_assets: HashMap<String, Vec<u8>>,
     textures: HashMap<u64, Texture2D>,
     texture_paths: HashMap<PathBuf, u64>,
     render_targets: HashMap<u64, (RenderTarget, u64)>, // (rt, backing texture id)
@@ -32,6 +33,87 @@ impl AssetRegistry {
 
 thread_local! {
     static ASSETS: RefCell<AssetRegistry> = RefCell::new(AssetRegistry::default());
+}
+
+fn normalize_memory_key(raw: &str) -> String {
+    let norm = raw.replace('\\', "/");
+    norm.strip_prefix("./").unwrap_or(&norm).to_string()
+}
+
+/// Inserts or replaces an in-memory asset (used by WebSocket/WASM hot-reload hosts)
+/// and invalidates any cached GPU texture/font bound to that path so subsequent loads
+/// pick up the updated bytes.
+pub fn set_memory_asset(path: &str, bytes: Vec<u8>) {
+    let key = normalize_memory_key(path);
+    let cache_path = PathBuf::from(format!("memory://{key}"));
+    ASSETS.with(|a| {
+        let mut reg = a.borrow_mut();
+        reg.memory_assets.insert(key, bytes);
+        if let Some(tex_id) = reg.texture_paths.remove(&cache_path) {
+            reg.textures.remove(&tex_id);
+        }
+        if let Some(font_id) = reg.font_paths.remove(&cache_path) {
+            reg.fonts.remove(&font_id);
+        }
+    });
+}
+
+/// Removes an in-memory asset and invalidates any cached GPU handle for that path.
+pub fn remove_memory_asset(path: &str) -> bool {
+    let key = normalize_memory_key(path);
+    let cache_path = PathBuf::from(format!("memory://{key}"));
+    ASSETS.with(|a| {
+        let mut reg = a.borrow_mut();
+        let removed = reg.memory_assets.remove(&key).is_some();
+        if let Some(tex_id) = reg.texture_paths.remove(&cache_path) {
+            reg.textures.remove(&tex_id);
+        }
+        if let Some(font_id) = reg.font_paths.remove(&cache_path) {
+            reg.fonts.remove(&font_id);
+        }
+        removed
+    })
+}
+
+/// Clears all dynamically registered in-memory assets.
+pub fn clear_memory_assets() {
+    ASSETS.with(|a| {
+        a.borrow_mut().memory_assets.clear();
+    });
+}
+
+/// Invalidates cached GPU textures/fonts for a path (both disk and memory cache keys).
+pub fn invalidate_cached_asset(path: &str) {
+    let key = normalize_memory_key(path);
+    let mem_path = PathBuf::from(format!("memory://{key}"));
+    let resolved = resolve_asset_path(path);
+    let canonical = std::fs::canonicalize(&resolved).unwrap_or(resolved);
+    ASSETS.with(|a| {
+        let mut reg = a.borrow_mut();
+        for p in [&mem_path, &canonical] {
+            if let Some(tex_id) = reg.texture_paths.remove(p) {
+                reg.textures.remove(&tex_id);
+            }
+            if let Some(font_id) = reg.font_paths.remove(p) {
+                reg.fonts.remove(&font_id);
+            }
+        }
+    });
+}
+
+/// Clears all cached GPU handles (textures, render targets, fonts, materials, meshes).
+/// Leaves `memory_assets` intact so a hard reset can reload assets from memory.
+pub fn clear_all_caches() {
+    ASSETS.with(|a| {
+        let mut reg = a.borrow_mut();
+        reg.textures.clear();
+        reg.texture_paths.clear();
+        reg.render_targets.clear();
+        reg.fonts.clear();
+        reg.font_paths.clear();
+        reg.materials.clear();
+        reg.meshes.clear();
+    });
 }
 
 /// Sets the base script directory used to resolve relative asset paths.
@@ -59,10 +141,16 @@ pub fn resolve_asset_path(raw: &str) -> PathBuf {
     })
 }
 
-/// Reads asset bytes from disk on desktop (with fallback to embedded WASM bundle),
-/// or directly from the embedded compile-time bundle on `wasm32`.
+/// Reads asset bytes from dynamic in-memory assets first, then disk on desktop,
+/// then the compile-time embedded WASM bundle.
 /// Returns `(bytes, cache_key_path)`.
 pub fn read_asset_bytes(raw: &str) -> Result<(Vec<u8>, PathBuf), String> {
+    let key = normalize_memory_key(raw);
+    let mem_hit = ASSETS.with(|a| a.borrow().memory_assets.get(&key).cloned());
+    if let Some(bytes) = mem_hit {
+        return Ok((bytes, PathBuf::from(format!("memory://{key}"))));
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     {
         let resolved = resolve_asset_path(raw);

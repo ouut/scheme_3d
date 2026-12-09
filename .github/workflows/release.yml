@@ -12,8 +12,35 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  build-wasm:
+    name: Build WASM Client (scheme_3d_web.wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-wasm32
+
+      - name: Build scheme_3d_web.wasm
+        run: cargo build --release --locked --no-default-features --target wasm32-unknown-unknown --bin scheme_3d_web
+
+      - name: Upload WASM client artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheme_3d_web_wasm
+          path: target/wasm32-unknown-unknown/release/scheme_3d_web.wasm
+
   build:
     name: Build (${{ matrix.target }})
+    needs: build-wasm
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,14 +49,17 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             bin_name: scheme_3d
+            serve_bin_name: scheme_3d_serve
             archive_ext: tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             bin_name: scheme_3d.exe
+            serve_bin_name: scheme_3d_serve.exe
             archive_ext: zip
           - os: macos-latest
             target: aarch64-apple-darwin
             bin_name: scheme_3d
+            serve_bin_name: scheme_3d_serve
             archive_ext: tar.gz
 
     steps:
@@ -52,22 +82,35 @@ jobs:
         with:
           key: release-${{ matrix.target }}
 
+      - name: Download WASM client artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: scheme_3d_web_wasm
+          path: wasm-dist
+
       - name: Verify builds and tests
         run: cargo test --target ${{ matrix.target }}
 
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Build desktop release binary
+        run: cargo build --release --locked --target ${{ matrix.target }} --bin scheme_3d
+
+      - name: Build web dev server release binary
+        env:
+          SCHEME3D_WEB_WASM: wasm-dist/scheme_3d_web.wasm
+        run: cargo build --release --locked --target ${{ matrix.target }} --features serve --bin scheme_3d_serve
 
       - name: Package release archive (Unix)
         if: matrix.archive_ext == 'tar.gz'
         shell: bash
         run: |
           file "target/${{ matrix.target }}/release/${{ matrix.bin_name }}"
+          file "target/${{ matrix.target }}/release/${{ matrix.serve_bin_name }}"
           TAG="${GITHUB_REF_NAME}"
           PKG_DIR="scheme_3d-${TAG}-${{ matrix.target }}"
           mkdir -p "dist/${PKG_DIR}/docs"
           cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${PKG_DIR}/"
-          chmod +x "dist/${PKG_DIR}/${{ matrix.bin_name }}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.serve_bin_name }}" "dist/${PKG_DIR}/"
+          chmod +x "dist/${PKG_DIR}/${{ matrix.bin_name }}" "dist/${PKG_DIR}/${{ matrix.serve_bin_name }}"
           cp README.md "dist/${PKG_DIR}/"
           cp docs/API_REFERENCE.md "dist/${PKG_DIR}/docs/"
           cp -r examples "dist/${PKG_DIR}/"
@@ -81,6 +124,7 @@ jobs:
           $pkgDir = "scheme_3d-$tag-${{ matrix.target }}"
           New-Item -ItemType Directory -Force -Path "dist/$pkgDir/docs" | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" -Destination "dist/$pkgDir/"
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.serve_bin_name }}" -Destination "dist/$pkgDir/"
           Copy-Item "README.md" -Destination "dist/$pkgDir/"
           Copy-Item "docs/API_REFERENCE.md" -Destination "dist/$pkgDir/docs/"
           Copy-Item -Recurse "examples" -Destination "dist/$pkgDir/"

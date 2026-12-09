@@ -3,14 +3,17 @@ pub mod engine;
 pub mod loader;
 pub mod persist;
 pub mod watcher;
+pub mod web_bridge;
 
 use std::path::PathBuf;
 use steel::steel_vm::builtin::BuiltInModule;
 use steel::steel_vm::engine::Engine;
 
 pub use engine::ScriptHost;
+pub use loader::ProjectSources;
 pub use persist::{PersistStore, PersistValue};
 pub use watcher::ScriptWatcher;
+pub use web_bridge::{run_web_hot_reload_loop, WebHotReloadBridge, WebReloadCommand};
 
 pub type ModuleBuilder = fn(&PersistStore) -> BuiltInModule;
 

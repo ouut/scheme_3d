@@ -1,7 +1,7 @@
 use steel::steel_vm::engine::Engine;
 use steel::{SteelErr, SteelVal};
 
-use crate::runtime::loader::{load_project_sources, MapSourceModuleResolver};
+use crate::runtime::loader::{load_project_sources, MapSourceModuleResolver, ProjectSources};
 use crate::runtime::{
     FrameErrorState, HostExtension, ModuleBuilder, PersistStore, ReloadStatus, RuntimeConfig,
     ScriptWatcher,
@@ -39,10 +39,99 @@ impl ScriptHost {
         module_builder: ModuleBuilder,
         extensions: Vec<Box<dyn HostExtension>>,
     ) -> Result<Self, String> {
+        let sources = load_project_sources(&config.script_dir, &config.entry_file)?;
+        Self::load_from_sources_with_config(
+            config,
+            sources,
+            prelude_scm,
+            module_builder,
+            extensions,
+        )
+    }
+
+    pub fn load_from_sources(
+        sources: ProjectSources,
+        prelude_scm: impl Into<String>,
+        module_builder: ModuleBuilder,
+    ) -> Result<Self, String> {
+        Self::load_from_sources_with_extensions(sources, prelude_scm, module_builder, Vec::new())
+    }
+
+    pub fn load_from_sources_with_extensions(
+        sources: ProjectSources,
+        prelude_scm: impl Into<String>,
+        module_builder: ModuleBuilder,
+        extensions: Vec<Box<dyn HostExtension>>,
+    ) -> Result<Self, String> {
+        let entry_file = sources
+            .entry_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("main.scm")
+            .to_string();
+        let config = RuntimeConfig::new(sources.root_dir.clone())
+            .with_entry_file(entry_file)
+            .with_watch(false);
+        Self::load_from_sources_with_config(
+            config,
+            sources,
+            prelude_scm,
+            module_builder,
+            extensions,
+        )
+    }
+
+    pub(crate) fn load_from_sources_with_extensions_recoverable(
+        sources: ProjectSources,
+        prelude_scm: impl Into<String>,
+        module_builder: ModuleBuilder,
+        extensions: Vec<Box<dyn HostExtension>>,
+    ) -> Result<Self, (String, Vec<Box<dyn HostExtension>>)> {
+        let entry_file = sources
+            .entry_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("main.scm")
+            .to_string();
+        let config = RuntimeConfig::new(sources.root_dir.clone())
+            .with_entry_file(entry_file)
+            .with_watch(false);
         let prelude_scm = prelude_scm.into();
         let persist = PersistStore::new();
-        let engine = Self::build_candidate_engine(
-            &config,
+        match Self::build_candidate_engine_from_sources(
+            sources,
+            &persist,
+            &prelude_scm,
+            module_builder,
+            &extensions,
+            false,
+        ) {
+            Ok(engine) => Ok(Self {
+                config,
+                persist,
+                prelude_scm,
+                module_builder,
+                extensions,
+                engine,
+                error_state: FrameErrorState::default(),
+                last_reload_error: None,
+                reload_count: 0,
+            }),
+            Err(err) => Err((err, extensions)),
+        }
+    }
+
+    fn load_from_sources_with_config(
+        config: RuntimeConfig,
+        sources: ProjectSources,
+        prelude_scm: impl Into<String>,
+        module_builder: ModuleBuilder,
+        extensions: Vec<Box<dyn HostExtension>>,
+    ) -> Result<Self, String> {
+        let prelude_scm = prelude_scm.into();
+        let persist = PersistStore::new();
+        let engine = Self::build_candidate_engine_from_sources(
+            sources,
             &persist,
             &prelude_scm,
             module_builder,
@@ -62,22 +151,26 @@ impl ScriptHost {
         })
     }
 
-    fn build_candidate_engine(
-        config: &RuntimeConfig,
+    fn build_candidate_engine_from_sources(
+        sources: ProjectSources,
         persist: &PersistStore,
         prelude_scm: &str,
         module_builder: ModuleBuilder,
         extensions: &[Box<dyn HostExtension>],
         is_reload: bool,
     ) -> Result<Engine, String> {
-        let sources = load_project_sources(&config.script_dir, &config.entry_file)?;
         crate::runtime::assets::set_asset_base_dir(Some(sources.root_dir.clone()));
         let mut engine = Engine::new();
 
         #[cfg(not(target_arch = "wasm32"))]
-        engine.add_search_directory(sources.root_dir.clone());
+        if sources.root_dir.is_dir() {
+            engine.add_search_directory(sources.root_dir.clone());
+        }
 
         if !sources.virtual_modules.is_empty() {
+            for (name, src) in &sources.virtual_modules {
+                engine.register_steel_module(name.clone(), src.clone());
+            }
             engine.register_source_module_resolver(MapSourceModuleResolver::new(
                 sources.virtual_modules.clone(),
             ));
@@ -111,9 +204,12 @@ impl ScriptHost {
             .compile_and_run_raw_program(bootstrap)
             .map_err(|e| format_engine_error(&engine, e))?;
 
-        engine
-            .compile_and_run_raw_program_with_path(sources.entry_source, sources.entry_path)
-            .map_err(|e| format_engine_error(&engine, e))?;
+        let run_result = if sources.entry_path.is_file() {
+            engine.compile_and_run_raw_program_with_path(sources.entry_source, sources.entry_path)
+        } else {
+            engine.compile_and_run_raw_program(sources.entry_source)
+        };
+        run_result.map_err(|e| format_engine_error(&engine, e))?;
 
         if is_reload {
             if engine.global_exists("on-reload") {
@@ -130,9 +226,10 @@ impl ScriptHost {
         Ok(engine)
     }
 
-    pub fn try_reload(&mut self) -> ReloadStatus {
-        match Self::build_candidate_engine(
-            &self.config,
+    pub fn reload_from_sources(&mut self, sources: ProjectSources) -> ReloadStatus {
+        let entry_display = sources.entry_path.clone();
+        match Self::build_candidate_engine_from_sources(
+            sources,
             &self.persist,
             &self.prelude_scm,
             self.module_builder,
@@ -146,11 +243,61 @@ impl ScriptHost {
                 self.reload_count += 1;
                 eprintln!(
                     "[scheme_3d] Hot-reloaded {:?} (#{})",
-                    self.config.entry_path(),
-                    self.reload_count
+                    entry_display, self.reload_count
                 );
                 ReloadStatus::Reloaded
             }
+            Err(err_msg) => {
+                eprintln!(
+                    "[scheme_3d] Hot-reload failed (keeping previous engine running):\n{}",
+                    err_msg
+                );
+                self.last_reload_error = Some(err_msg.clone());
+                ReloadStatus::Failed(err_msg)
+            }
+        }
+    }
+
+    /// Performs a full hard reset: clears `PersistStore` and cached GPU assets,
+    /// rebuilds the VM from `sources`, and runs `(init)` instead of `(on-reload)`.
+    pub fn reset_from_sources(&mut self, sources: ProjectSources) -> ReloadStatus {
+        let entry_display = sources.entry_path.clone();
+        let fresh_persist = PersistStore::new();
+        crate::runtime::assets::clear_all_caches();
+        match Self::build_candidate_engine_from_sources(
+            sources,
+            &fresh_persist,
+            &self.prelude_scm,
+            self.module_builder,
+            &self.extensions,
+            false,
+        ) {
+            Ok(new_engine) => {
+                self.persist = fresh_persist;
+                self.engine = new_engine;
+                self.error_state.clear();
+                self.last_reload_error = None;
+                self.reload_count += 1;
+                eprintln!(
+                    "[scheme_3d] Hard-reset {:?} (#{})",
+                    entry_display, self.reload_count
+                );
+                ReloadStatus::Reloaded
+            }
+            Err(err_msg) => {
+                eprintln!(
+                    "[scheme_3d] Hard-reset failed (keeping previous engine running):\n{}",
+                    err_msg
+                );
+                self.last_reload_error = Some(err_msg.clone());
+                ReloadStatus::Failed(err_msg)
+            }
+        }
+    }
+
+    pub fn try_reload(&mut self) -> ReloadStatus {
+        match load_project_sources(&self.config.script_dir, &self.config.entry_file) {
+            Ok(sources) => self.reload_from_sources(sources),
             Err(err_msg) => {
                 eprintln!(
                     "[scheme_3d] Hot-reload failed (keeping previous engine running):\n{}",
