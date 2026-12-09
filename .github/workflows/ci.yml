@@ -53,10 +53,22 @@ jobs:
 
       - name: Check formatting and Clippy
         if: matrix.clippy
-        run: cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
+        run: |
+          cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
+          cargo clippy --target ${{ matrix.target }} --features serve --all-targets -- -D warnings
 
       - name: Check compilation
         run: cargo check --target ${{ matrix.target }} --all-targets
 
+      - name: Check WASM client compilation
+        if: matrix.clippy
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --no-default-features --target wasm32-unknown-unknown --bin scheme_3d_web
+
       - name: Run unit & integration tests
         run: cargo test --target ${{ matrix.target }}
+
+      - name: Run serve feature tests
+        if: matrix.clippy
+        run: cargo test --target ${{ matrix.target }} --features serve --lib
