@@ -149,12 +149,24 @@ impl WebHotReloadBridge {
             let _ = (ok, message);
         }
     }
+
+    pub fn console_log(message: &str) {
+        #[cfg(target_arch = "wasm32")]
+        unsafe {
+            scheme3d_js_console_log(message.as_ptr(), message.len());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            println!("{message}");
+        }
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "env")]
 extern "C" {
     fn scheme3d_js_report_status(ok: i32, ptr: *const u8, len: usize);
+    fn scheme3d_js_console_log(ptr: *const u8, len: usize);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -246,16 +258,34 @@ pub extern "C" fn scheme3d_web_trigger_reset() {
     WebHotReloadBridge::trigger_reset();
 }
 
+fn sanitize_overlay_text(raw: &str) -> String {
+    raw.chars()
+        .map(|c| match c {
+            '┌' | '└' | '├' | '┬' | '┴' | '┼' => '+',
+            '│' | '┃' => '|',
+            '─' | '━' => '-',
+            '·' => '.',
+            c if c.is_ascii() => c,
+            _ => '?',
+        })
+        .collect()
+}
+
 fn draw_web_error_overlay(err: &str) {
-    let banner_h = 180.0_f32.min(screen_height());
+    let lines: Vec<String> = err
+        .lines()
+        .take(12)
+        .map(sanitize_overlay_text)
+        .collect();
+    let banner_h = ((lines.len() as f32 + 2.0) * 22.0).clamp(140.0, screen_height());
     macroquad::shapes::draw_rectangle(
         0.0,
         0.0,
         screen_width(),
         banner_h,
-        Color::new(0.18, 0.03, 0.05, 0.88),
+        Color::new(0.18, 0.03, 0.05, 0.90),
     );
-    let snippet: String = err.lines().take(6).collect::<Vec<_>>().join("\n");
+    let snippet = lines.join("\n");
     draw_multiline_text(
         format!("[scheme_3d Web Error - save .scm to hot-reload]\n{snippet}"),
         14.0,

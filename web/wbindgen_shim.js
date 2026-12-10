@@ -69,6 +69,11 @@
       register_plugin: function (importObject) {
         importObject.__wbindgen_placeholder__ = placeholderShim;
         importObject.__wbindgen_externref_xform__ = externrefXformShim;
+        if (!importObject.env.scheme3d_js_console_log) {
+          importObject.env.scheme3d_js_console_log = function (ptr, len) {
+            console.log(decodeUtf8(ptr, len));
+          };
+        }
       },
     });
   }

@@ -192,6 +192,9 @@
       name: "scheme3d_hot_reload",
       version: 1,
       register_plugin: function (importObject) {
+        importObject.env.scheme3d_js_console_log = function (ptr, len) {
+          console.log(decodeWasmStr(ptr, len));
+        };
         importObject.env.scheme3d_js_report_status = function (ok, ptr, len) {
           const msg = decodeWasmStr(ptr, len);
           setHud(ok ? "ok" : "err", msg || (ok ? "Ready" : "Error"));
