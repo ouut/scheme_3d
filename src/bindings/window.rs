@@ -31,6 +31,13 @@ pub fn register(module: &mut BuiltInModule) {
         .register_fn("is-quit-requested?", || -> bool { is_quit_requested() })
         .register_fn("draw-fps", || {
             draw_fps();
+        })
+        .register_fn("console-log", |val: SteelVal| {
+            let msg = match &val {
+                SteelVal::StringV(s) => s.as_str().to_owned(),
+                other => format!("{other}"),
+            };
+            crate::runtime::WebHotReloadBridge::console_log(&msg);
         });
 }
 
@@ -54,6 +61,7 @@ mod tests {
             "set-fullscreen",
             "is-quit-requested?",
             "draw-fps",
+            "console-log",
         ] {
             assert!(
                 names.contains(&expected.to_string()),
