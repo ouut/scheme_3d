@@ -120,4 +120,4 @@
                               (number->string (length (state-get 'bricks '()))))
                24 40 24 WHITE)
     (draw-text "A/D or Arrows: Move  |  R: Reset" 820 40 18 LIGHTGRAY)
-    (draw-fps 1180 40)))
+    (draw-fps)))

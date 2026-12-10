@@ -17,8 +17,8 @@
       (state-set! 'last-key (symbol->string lk))))
 
   (let ([ch (get-char-pressed)])
-    (when (and ch (string? ch))
-      (state-set! 'typed (string-append (state-get 'typed "") ch))))
+    (when (and ch (char? ch) (>= (char->integer ch) 32))
+      (state-set! 'typed (string-append (state-get 'typed "") (list->string (list ch))))))
 
   (when (is-key-pressed? 'backspace)
     (let ([s (state-get 'typed "")])
@@ -96,4 +96,4 @@
     (draw-text (string-append "Audio feature enabled: "
                               (if (audio-enabled?) "YES (--features audio)" "NO (rebuild with --features audio)"))
                44 615 18 ORANGE)
-    (draw-fps 1160 36)))
+    (draw-fps)))
