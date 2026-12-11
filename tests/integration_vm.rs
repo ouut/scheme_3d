@@ -366,13 +366,9 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
             vec2_into_steelval(Vec2::new(text.len() as f32 * sz * 0.5, sz))
         },
     );
-    m.register_value(
-        "draw-fps",
-        SteelVal::FuncV(|_args: &[SteelVal]| -> SteelResult<SteelVal> {
-            TEXT_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
-            Ok(SteelVal::Void)
-        }),
-    );
+    m.register_fn("draw-fps", || {
+        TEXT_OPS_COUNT.fetch_add(1, Ordering::Relaxed);
+    });
     m.register_fn("screen-width", || -> f64 { 1280.0 });
     m.register_fn("screen-height", || -> f64 { 720.0 });
     m.register_fn("get-fps", || -> i64 { 60 });
@@ -1034,6 +1030,51 @@ fn build_headless_test_module(persist: &PersistStore) -> BuiltInModule {
     m.register_fn("mouse-position-local", || -> SteelResult<SteelVal> {
         vec2_into_steelval(Vec2::new(0.0, 0.0))
     });
+    m.register_fn("console-log", |_val: SteelVal| {});
+    m.register_fn(
+        "text-input-open!",
+        |placeholder: SteelVal, initial: SteelVal| -> SteelResult<()> {
+            let ph = match &placeholder {
+                SteelVal::BoolV(false) | SteelVal::Void => String::new(),
+                SteelVal::StringV(s) => s.as_str().to_owned(),
+                SteelVal::SymbolV(s) => s.as_str().to_owned(),
+                other => other.to_string(),
+            };
+            let init = match &initial {
+                SteelVal::BoolV(false) | SteelVal::Void => String::new(),
+                SteelVal::StringV(s) => s.as_str().to_owned(),
+                SteelVal::SymbolV(s) => s.as_str().to_owned(),
+                other => other.to_string(),
+            };
+            scheme_3d::runtime::text_input::open(ph, init);
+            Ok(())
+        },
+    );
+    m.register_fn("text-input-close!", || {
+        scheme_3d::runtime::text_input::close();
+    });
+    m.register_fn("text-input-active?", || -> bool {
+        scheme_3d::runtime::text_input::is_active()
+    });
+    m.register_fn("text-input-value", || -> SteelVal {
+        SteelVal::StringV(scheme_3d::runtime::text_input::current_text().into())
+    });
+    m.register_fn("poll-text-events", || -> SteelVal {
+        let events = scheme_3d::runtime::text_input::drain_events();
+        let list: Vec<SteelVal> = events
+            .into_iter()
+            .map(|ev| {
+                SteelVal::ListV(
+                    vec![
+                        SteelVal::SymbolV(ev.kind.as_symbol().into()),
+                        SteelVal::StringV(ev.text.into()),
+                    ]
+                    .into(),
+                )
+            })
+            .collect();
+        SteelVal::ListV(list.into())
+    });
 
     // --- Extended 3D transforms, primitives, meshes, lighting, and ray projection ---
     m.register_fn("push-transform-3d", || {
@@ -1475,4 +1516,80 @@ fn test_example_3d_basic_multi_module_and_camera_scope() {
     host.update(0.05).expect("3d_basic post-reload update failed");
     host.draw().expect("3d_basic post-reload draw failed");
     assert!(host.last_error().is_none());
+}
+
+#[test]
+fn test_all_four_new_text_input_examples_end_to_end() {
+    use scheme_3d::runtime::text_input::{self, TextInputEventKind};
+
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+
+    // 1. 2d_text_chat_and_commands (on-text-input callback + slash commands)
+    {
+        text_input::reset();
+        let config =
+            RuntimeConfig::new(manifest_dir.join("examples/2d_text_chat_and_commands")).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .expect("failed to load examples/2d_text_chat_and_commands");
+        text_input::open("cmd", "");
+        text_input::push_event(TextInputEventKind::Submit, "/color gold".to_string());
+        text_input::push_event(TextInputEventKind::Submit, "你好 scheme_3d".to_string());
+        host.update(0.016).expect("chat update failed");
+        host.draw().expect("chat draw failed");
+        assert!(host.last_error().is_none());
+        assert_eq!(host.try_reload(), ReloadStatus::Reloaded);
+        host.draw().expect("chat post-reload draw failed");
+    }
+
+    // 2. 2d_text_input_polling_form (poll-text-events polling mode)
+    {
+        text_input::reset();
+        let config =
+            RuntimeConfig::new(manifest_dir.join("examples/2d_text_input_polling_form")).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .expect("failed to load examples/2d_text_input_polling_form");
+        host.eval_snippet("(start-edit! 'name \"Player Name\")").unwrap();
+        text_input::push_event(TextInputEventKind::Submit, "Alice".to_string());
+        host.update(0.016).expect("polling form update failed");
+        host.draw().expect("polling form draw failed");
+        assert!(host.last_error().is_none());
+        assert_eq!(
+            host.persist_store().get("name"),
+            Some(scheme_3d::PersistValue::String("Alice".to_string()))
+        );
+    }
+
+    // 3. 2d_live_notepad_canvas (click-to-place sticky notes + PersistStore)
+    {
+        text_input::reset();
+        let config =
+            RuntimeConfig::new(manifest_dir.join("examples/2d_live_notepad_canvas")).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .expect("failed to load examples/2d_live_notepad_canvas");
+        host.eval_snippet("(state-set! 'pending-pos '(300.0 300.0))").unwrap();
+        text_input::open("note", "");
+        text_input::push_event(TextInputEventKind::Submit, "买牛奶".to_string());
+        host.update(0.016).expect("notepad update failed");
+        host.draw().expect("notepad draw failed");
+        assert!(host.last_error().is_none());
+        assert_eq!(host.try_reload(), ReloadStatus::Reloaded);
+        host.draw().expect("notepad post-reload draw failed");
+    }
+
+    // 4. 3d_command_sandbox (3D scene controlled via on-text-input)
+    {
+        text_input::reset();
+        let config =
+            RuntimeConfig::new(manifest_dir.join("examples/3d_command_sandbox")).with_watch(false);
+        let mut host = ScriptHost::load(config, PRELUDE_SCM, build_headless_test_module)
+            .expect("failed to load examples/3d_command_sandbox");
+        text_input::open("cmd", "");
+        text_input::push_event(TextInputEventKind::Submit, "torus".to_string());
+        text_input::push_event(TextInputEventKind::Submit, "cam top".to_string());
+        host.update(0.016).expect("3d command update failed");
+        host.draw().expect("3d command draw failed");
+        assert!(host.last_error().is_none());
+        assert_eq!(host.try_reload(), ReloadStatus::Reloaded);
+        host.draw().expect("3d command post-reload draw failed");
+    }
 }
