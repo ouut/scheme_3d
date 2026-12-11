@@ -14,7 +14,7 @@
   - **2D 纹理、精灵图集与离屏画布**：按路径缓存的 `Texture2D`（支持程序化 RGBA 创建、像素风 `nearest` 采样、图集裁切/翻转/旋转）与离屏 `RenderTarget`。
   - **自定义 TTF 字体与 GLSL 材质**：支持加载 `.ttf`/`.otf` 字体（支持中文）、自定义 GLSL Shader / Material（`with-material`）及可选 `--features audio` 音频播放。
   - **3D 几何体与 2D/3D 相机**：立方体、球体、圆柱/圆台、平面、3D 线段、地面参考网格，以及异常安全的 `with-camera-3d` / `with-camera-2d`。
-  - **键鼠输入与文本 HUD**：122 个键盘按键符号与鼠标拖拽/滚轮/位置查询。
+  - **键鼠输入、跨端文本输入条与日志**：122 个键盘按键符号、鼠标拖拽/滚轮/光标锁定、跨端底部文本输入条（`text-input-open!` / `on-text-input` / `poll-text-events`，网页原生支持中文 IME）与跨端 `(console-log val)`。
 - **多文件模块化 (`require` / `provide`)**：自动递归扫描脚本目录下的所有 `.scm` 文件，支持任意拆分子模块。
 - **双缓冲热重载 + 跨重载状态持久化 (`PersistStore`)**：
   - 修改保存任意 `.scm` 文件后约 `80ms` 自动热重载；
@@ -83,14 +83,16 @@ Options:
 
 ---
 
-## 示例项目全览（12 个 `2d_*` + 11 个 `3d_*`，共 23 个零依赖示例）
+## 示例项目全览（15 个 `2d_*` + 12 个 `3d_*`，共 27 个零依赖示例）
 
-运行任意示例：
+运行任意示例（桌面原生版或浏览器热更版）：
 ```bash
 cargo run --release -- examples/<示例目录名>
+# 或使用浏览器热更新服务器（支持中文 IME 文本输入条）：
+./scheme_3d_serve examples/<示例目录名>
 ```
 
-### 2D 示例集（12 个）
+### 2D 示例集（15 个）
 
 | 示例目录 | 主题 | 覆盖的核心 API |
 | :--- | :--- | :--- |
@@ -104,10 +106,13 @@ cargo run --release -- examples/<示例目录名>
 | `examples/2d_collision_sandbox` | 2D 碰撞检测交互沙盒 | `rect` 访问器、`point-in-rect/circle/polygon?`、`rect-overlaps?`、`rect-intersection`、`circle-overlaps?`、`circle-rect-overlaps?`、`segment-intersects?`、`ray-rect-hit` |
 | `examples/2d_shader_effects` | 自定义 GLSL 2D 材质滤镜 | `load-material`、`material-set-uniform-f32/vec2/vec3/vec4!`、`material-set-texture!`、`with-material` |
 | `examples/2d_particles_and_easing` | 粒子发射器与缓动曲线实验室 | `rand-seed!`、`rand-f32/range/int/bool/choose`、`smoothstep`、`ease-in-quad`、`ease-out-quad`、`ease-in-out-cubic`、`lerp`、`clamp` |
-| `examples/2d_input_text_and_window` | 输入、文本、窗口与音频监视器 | 实时打字（`get-char-pressed`）、`get-last-key-pressed`、`draw-text-ex`、`draw-multiline-text(-ex)`、`measure-text(-ex)`、`screen-dpi-scale`、`audio-enabled?`、`state-try-get/remove!` |
+| `examples/2d_input_text_and_window` | 输入、文本、窗口与跨端输入条监视器 | 实时打字（`get-char-pressed`）、按 `T` 唤起 `text-input-open!` + `on-text-input`、`draw-text-ex`、`draw-multiline-text(-ex)`、`measure-text(-ex)`、`console-log`、`state-try-get/remove!` |
 | `examples/2d_arcade_breakout` | 多文件 2D 街机打砖块游戏 | `require`/`provide` 多文件组织、圆角砖块、碰撞反弹、缓动震屏、跨热重载保分 |
+| `examples/2d_text_chat_and_commands` | 2D 聊天室与斜杠命令控制台 | `text-input-open!`、`on-text-input` 回调模式、`/spawn` / `/color` / `/clear` / `/help` 实时指令、`console-log`、跨热重载保留聊天记录 |
+| `examples/2d_text_input_polling_form` | 多字段 2D 资料表单编辑器 | `poll-text-events` 轮询模式（无 `on-text-input`）、`text-input-active?`、`text-input-value`、点击卡片带初始值编辑、实时预览与 `Esc` 撤销 |
+| `examples/2d_live_notepad_canvas` | 2D 交互式便签画板 | 点击画布任意位置触发 `text-input-open!` 贴便签（网页支持中文 IME）、`measure-text` 自适应宽度、跨热重载保留全部便签 |
 
-### 3D 示例集（11 个）
+### 3D 示例集（12 个）
 
 | 示例目录 | 主题 | 覆盖的核心 API |
 | :--- | :--- | :--- |
@@ -122,6 +127,7 @@ cargo run --release -- examples/<示例目录名>
 | `examples/3d_solar_system` | 3D 太阳系轨道与 Vec3 数学 | 全套 `vec3` 向量运算（`+`/`-`/`*`/`dot`/`cross`/`lerp`/`length`/`length-squared`/`normalize`/`distance`）、多层 3D 变换与 3D->2D 浮动标签 |
 | `examples/3d_fps_camera_arena` | 多文件 3D 第一人称竞技场 | `main.scm` + `arena.scm`、`WASD` + 鼠标锁定（`set-cursor-grab`）、3D AABB 柱体碰撞阻挡与射线靶标射击 |
 | `examples/3d_procedural_city` | 程序化 3D 霓虹城市 | `rand-seed!` / `rand-range` / `rand-int` 生成贴图高楼、按 `Space` 切换随机种子重建城市 |
+| `examples/3d_command_sandbox` | 3D 文本命令交互沙盒 | `text-input-open!` + `on-text-input` + `console-log`、通过输入 `cube`/`sphere`/`cone`/`torus`/`cam top`/`spin fast`/`clear` 实时操控 3D 场景 |
 
 ---
 
