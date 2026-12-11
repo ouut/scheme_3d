@@ -12,7 +12,7 @@ pub use module::{build_macroquad_module, PRELUDE_SCM};
 pub use runtime::{
     run_web_hot_reload_loop, FrameErrorState, HostExtension, ModuleBuilder, PersistStore,
     PersistValue, ProjectSources, ReloadStatus, RuntimeConfig, ScriptHost, ScriptWatcher,
-    WebHotReloadBridge, WebReloadCommand,
+    TextInputEvent, TextInputEventKind, WebHotReloadBridge, WebReloadCommand,
 };
 pub use types::{
     MqCamera2D, MqCamera3D, MqColor, MqFont, MqMaterial, MqMesh, MqProjection, MqRect,

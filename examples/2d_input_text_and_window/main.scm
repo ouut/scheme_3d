@@ -9,35 +9,50 @@
   (state-set! 'last-key "none")
   (state-set! 'clicks 0)
   (state-set! 'cursor-hidden #f)
-  (state-set! 'temp-note "press X to remove me via state-remove!"))
+  (state-set! 'temp-note "press X to remove me via state-remove!")
+  (state-set! 'submitted "(press T to open text input bar)"))
+
+(define (on-text-input kind text)
+  (cond
+    [(equal? kind 'submit)
+     (state-set! 'submitted text)
+     (console-log (string-append "[text-input submit] " text))]
+    [(equal? kind 'change)
+     (state-set! 'typed text)]
+    [(equal? kind 'cancel)
+     (console-log "[text-input cancel]")]))
 
 (define (update _dt)
-  (let ([lk (get-last-key-pressed)])
-    (when lk
-      (state-set! 'last-key (symbol->string lk))))
+  (when (not (text-input-active?))
+    (let ([lk (get-last-key-pressed)])
+      (when lk
+        (state-set! 'last-key (symbol->string lk))))
 
-  (let ([ch (get-char-pressed)])
-    (when (and ch (char? ch) (>= (char->integer ch) 32))
-      (state-set! 'typed (string-append (state-get 'typed "") (list->string (list ch))))))
+    (let ([ch (get-char-pressed)])
+      (when (and ch (char? ch) (>= (char->integer ch) 32))
+        (state-set! 'typed (string-append (state-get 'typed "") (list->string (list ch))))))
 
-  (when (is-key-pressed? 'backspace)
-    (let ([s (state-get 'typed "")])
-      (when (> (string-length s) 0)
-        (state-set! 'typed (substring s 0 (- (string-length s) 1))))))
+    (when (is-key-pressed? 'backspace)
+      (let ([s (state-get 'typed "")])
+        (when (> (string-length s) 0)
+          (state-set! 'typed (substring s 0 (- (string-length s) 1))))))
+
+    (when (is-key-pressed? 't)
+      (text-input-open! "Type message (supports Chinese IME in browser)..." ""))
+
+    (when (is-key-released? 'x)
+      (state-remove! 'temp-note))
+
+    (when (is-key-pressed? 'h)
+      (let ([next (not (state-get 'cursor-hidden #f))])
+        (state-set! 'cursor-hidden next)
+        (show-mouse (not next))))
+
+    (when (is-key-pressed? 'f11)
+      (set-fullscreen #t)))
 
   (when (is-mouse-button-pressed? 'left)
-    (state-set! 'clicks (+ 1 (state-get 'clicks 0))))
-
-  (when (is-key-released? 'x)
-    (state-remove! 'temp-note))
-
-  (when (is-key-pressed? 'h)
-    (let ([next (not (state-get 'cursor-hidden #f))])
-      (state-set! 'cursor-hidden next)
-      (show-mouse (not next))))
-
-  (when (is-key-pressed? 'f11)
-    (set-fullscreen #t)))
+    (state-set! 'clicks (+ 1 (state-get 'clicks 0)))))
 
 (define (draw)
   (clear-background (rgba8 16 19 28 255))
@@ -96,4 +111,6 @@
     (draw-text (string-append "Audio feature enabled: "
                               (if (audio-enabled?) "YES (--features audio)" "NO (rebuild with --features audio)"))
                44 615 18 ORANGE)
+    (draw-text (string-append "Text Input Bar (press T): " (state-get 'submitted ""))
+               44 655 18 SKYBLUE)
     (draw-fps)))

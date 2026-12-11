@@ -258,12 +258,13 @@ impl ScriptHost {
         }
     }
 
-    /// Performs a full hard reset: clears `PersistStore` and cached GPU assets,
+    /// Performs a full hard reset: clears `PersistStore`, cached GPU assets, and text input state,
     /// rebuilds the VM from `sources`, and runs `(init)` instead of `(on-reload)`.
     pub fn reset_from_sources(&mut self, sources: ProjectSources) -> ReloadStatus {
         let entry_display = sources.entry_path.clone();
         let fresh_persist = PersistStore::new();
         crate::runtime::assets::clear_all_caches();
+        crate::runtime::text_input::reset();
         match Self::build_candidate_engine_from_sources(
             sources,
             &fresh_persist,
@@ -317,7 +318,35 @@ impl ScriptHost {
         }
     }
 
+    /// Dispatches queued cross-platform text input events to `(on-text-input kind text)`
+    /// if defined in the script; otherwise leaves events queued for `(poll-text-events)`.
+    pub fn dispatch_text_input_events(&mut self) -> Result<(), String> {
+        if !self.engine.global_exists("on-text-input") {
+            return Ok(());
+        }
+        let events = crate::runtime::text_input::drain_events();
+        for ev in events {
+            let args = vec![
+                SteelVal::SymbolV(ev.kind.as_symbol().into()),
+                SteelVal::StringV(ev.text.into()),
+            ];
+            if let Err(e) = self
+                .engine
+                .call_function_by_name_with_args("on-text-input", args)
+            {
+                let msg = format_engine_error(&self.engine, e);
+                if self.error_state.report_update_if_new(&msg) {
+                    eprintln!("[scheme_3d] Runtime error in (on-text-input):\n{}", msg);
+                }
+                return Err(msg);
+            }
+        }
+        Ok(())
+    }
+
     pub fn update_with_result(&mut self, dt: f32) -> Result<SteelVal, String> {
+        self.dispatch_text_input_events()?;
+
         if !self.engine.global_exists("update") {
             self.error_state.clear_update();
             return Ok(SteelVal::Void);
@@ -664,6 +693,85 @@ mod tests {
         assert_eq!(
             host.persist_store().get("closed"),
             Some(crate::runtime::PersistValue::Bool(true))
+        );
+    }
+
+    #[test]
+    fn test_text_input_callback_and_polling_modes() {
+        use crate::runtime::text_input::{self, TextInputEventKind};
+
+        // 1. Callback mode: (on-text-input kind text)
+        text_input::reset();
+        let proj = TempProject::new();
+        proj.write(
+            "main.scm",
+            r#"
+            (define (init)
+              (text-input-open! "Say something..." "hi"))
+            (define (on-text-input kind text)
+              (state-set! 'last-kind kind)
+              (state-set! 'last-text text))
+            (define (update _dt) #t)
+            "#,
+        );
+
+        let mut host = ScriptHost::load(
+            RuntimeConfig::new(proj.0.clone()).with_watch(false),
+            include_str!("../../scheme/prelude.scm"),
+            build_macroquad_module,
+        )
+        .unwrap();
+        assert!(text_input::is_active());
+
+        text_input::push_event(TextInputEventKind::Submit, "你好世界".to_string());
+        host.update(0.016).unwrap();
+        assert!(!text_input::is_active());
+        assert_eq!(
+            host.persist_store().get("last-kind"),
+            Some(crate::runtime::PersistValue::Symbol("submit".to_string()))
+        );
+        assert_eq!(
+            host.persist_store().get("last-text"),
+            Some(crate::runtime::PersistValue::String("你好世界".to_string()))
+        );
+
+        // 2. Polling mode: no on-text-input defined, consumed via (poll-text-events)
+        text_input::reset();
+        let proj2 = TempProject::new();
+        proj2.write(
+            "main.scm",
+            r#"
+            (define (update _dt)
+              (let ([evs (poll-text-events)])
+                (when (not (null? evs))
+                  (state-set! 'polled-count (length evs))
+                  (state-set! 'first-kind (car (car evs)))
+                  (state-set! 'first-text (cadr (car evs))))))
+            "#,
+        );
+
+        let mut host2 = ScriptHost::load(
+            RuntimeConfig::new(proj2.0.clone()).with_watch(false),
+            include_str!("../../scheme/prelude.scm"),
+            build_macroquad_module,
+        )
+        .unwrap();
+
+        text_input::open("Prompt", "");
+        text_input::push_event(TextInputEventKind::Change, "draft".to_string());
+        text_input::push_event(TextInputEventKind::Submit, "final".to_string());
+        host2.update(0.016).unwrap();
+        assert_eq!(
+            host2.persist_store().get("polled-count"),
+            Some(crate::runtime::PersistValue::Int(2))
+        );
+        assert_eq!(
+            host2.persist_store().get("first-kind"),
+            Some(crate::runtime::PersistValue::Symbol("change".to_string()))
+        );
+        assert_eq!(
+            host2.persist_store().get("first-text"),
+            Some(crate::runtime::PersistValue::String("draft".to_string()))
         );
     }
 }

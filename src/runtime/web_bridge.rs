@@ -258,6 +258,15 @@ pub extern "C" fn scheme3d_web_trigger_reset() {
     WebHotReloadBridge::trigger_reset();
 }
 
+#[cfg(target_arch = "wasm32")]
+#[no_mangle]
+pub unsafe extern "C" fn scheme3d_web_text_input_event(kind: i32, ptr: *const u8, len: usize) {
+    if let Some(ev_kind) = crate::runtime::text_input::TextInputEventKind::from_code(kind) {
+        let text = read_wasm_str(ptr, len);
+        crate::runtime::text_input::push_event(ev_kind, text);
+    }
+}
+
 fn sanitize_overlay_text(raw: &str) -> String {
     raw.chars()
         .map(|c| match c {

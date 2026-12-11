@@ -187,6 +187,99 @@
     }
   }
 
+  function sendTextInputEvent(kindCode, text) {
+    if (typeof wasm_exports === "undefined" || !wasm_exports.scheme3d_web_text_input_event) {
+      return;
+    }
+    const bytes = encoder.encode(text || "");
+    withWasmBytes(bytes, (ptr, len) => {
+      wasm_exports.scheme3d_web_text_input_event(kindCode, ptr, len);
+    });
+  }
+
+  let textBarWired = false;
+  let isComposing = false;
+
+  function focusCanvas() {
+    const canvas = document.getElementById("glcanvas");
+    if (canvas) canvas.focus();
+  }
+
+  function closeTextBarDom() {
+    const bar = document.getElementById("s3d-text-bar");
+    const input = document.getElementById("s3d-text-input");
+    if (bar) {
+      bar.classList.remove("open");
+      bar.setAttribute("aria-hidden", "true");
+    }
+    if (input) input.blur();
+    focusCanvas();
+  }
+
+  function wireTextBarDomOnce() {
+    if (textBarWired) return;
+    const input = document.getElementById("s3d-text-input");
+    const sendBtn = document.getElementById("s3d-text-send");
+    const cancelBtn = document.getElementById("s3d-text-cancel");
+    if (!input) return;
+    textBarWired = true;
+
+    input.addEventListener("compositionstart", () => {
+      isComposing = true;
+    });
+    input.addEventListener("compositionend", () => {
+      isComposing = false;
+      sendTextInputEvent(0, input.value);
+    });
+    input.addEventListener("input", () => {
+      if (!isComposing) {
+        sendTextInputEvent(0, input.value);
+      }
+    });
+
+    const submit = () => {
+      const value = input.value;
+      closeTextBarDom();
+      sendTextInputEvent(1, value);
+    };
+    const cancel = () => {
+      const value = input.value;
+      closeTextBarDom();
+      sendTextInputEvent(2, value);
+    };
+
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter" && !isComposing && !ev.isComposing) {
+        ev.preventDefault();
+        submit();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        cancel();
+      }
+    });
+    input.addEventListener("keyup", (ev) => ev.stopPropagation());
+    input.addEventListener("keypress", (ev) => ev.stopPropagation());
+
+    if (sendBtn) sendBtn.addEventListener("click", submit);
+    if (cancelBtn) cancelBtn.addEventListener("click", cancel);
+  }
+
+  function openTextBarDom(placeholder, initial) {
+    wireTextBarDomOnce();
+    const bar = document.getElementById("s3d-text-bar");
+    const input = document.getElementById("s3d-text-input");
+    if (!bar || !input) return;
+    input.placeholder = placeholder || "";
+    input.value = initial || "";
+    bar.classList.add("open");
+    bar.setAttribute("aria-hidden", "false");
+    setTimeout(() => {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }, 0);
+  }
+
   if (typeof miniquad_add_plugin === "function") {
     miniquad_add_plugin({
       name: "scheme3d_hot_reload",
@@ -194,6 +287,12 @@
       register_plugin: function (importObject) {
         importObject.env.scheme3d_js_console_log = function (ptr, len) {
           console.log(decodeWasmStr(ptr, len));
+        };
+        importObject.env.scheme3d_js_text_input_open = function (phPtr, phLen, initPtr, initLen) {
+          openTextBarDom(decodeWasmStr(phPtr, phLen), decodeWasmStr(initPtr, initLen));
+        };
+        importObject.env.scheme3d_js_text_input_close = function () {
+          closeTextBarDom();
         };
         importObject.env.scheme3d_js_report_status = function (ok, ptr, len) {
           const msg = decodeWasmStr(ptr, len);
@@ -204,6 +303,7 @@
         };
       },
       on_init: function () {
+        wireTextBarDomOnce();
         // Kick off manifest sync & WebSocket after wasm_exports + wasm_memory are bound.
         setTimeout(startBridge, 0);
       },
