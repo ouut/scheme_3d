@@ -102,9 +102,15 @@ async fn run_frame_loop(config: RuntimeConfig) {
             let _ = host.poll_and_reload(w);
         }
 
+        #[cfg(not(target_arch = "wasm32"))]
+        scheme_3d::runtime::text_input::poll_desktop_input();
+
         let dt = get_frame_time();
         let _ = host.update(dt);
         let _ = host.draw();
+
+        #[cfg(not(target_arch = "wasm32"))]
+        scheme_3d::runtime::text_input::draw_desktop_overlay();
 
         if let Some(err) = host.last_error() {
             draw_error_overlay(err);

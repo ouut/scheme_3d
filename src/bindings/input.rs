@@ -360,6 +360,46 @@ pub fn register(module: &mut BuiltInModule) {
         .register_fn("show-mouse", |show: SteelVal| -> Result<()> {
             show_mouse(steel_to_bool(&show)?);
             Ok(())
+        })
+        .register_fn(
+            "text-input-open!",
+            |placeholder: SteelVal, initial: SteelVal| -> Result<()> {
+                let ph = match &placeholder {
+                    SteelVal::BoolV(false) | SteelVal::Void => String::new(),
+                    other => steel_to_symbol_or_str(other)?,
+                };
+                let init = match &initial {
+                    SteelVal::BoolV(false) | SteelVal::Void => String::new(),
+                    other => steel_to_symbol_or_str(other)?,
+                };
+                crate::runtime::text_input::open(ph, init);
+                Ok(())
+            },
+        )
+        .register_fn("text-input-close!", || {
+            crate::runtime::text_input::close();
+        })
+        .register_fn("text-input-active?", || -> bool {
+            crate::runtime::text_input::is_active()
+        })
+        .register_fn("text-input-value", || -> SteelVal {
+            SteelVal::StringV(crate::runtime::text_input::current_text().into())
+        })
+        .register_fn("poll-text-events", || -> SteelVal {
+            let events = crate::runtime::text_input::drain_events();
+            let list: Vec<SteelVal> = events
+                .into_iter()
+                .map(|ev| {
+                    SteelVal::ListV(
+                        vec![
+                            SteelVal::SymbolV(ev.kind.as_symbol().into()),
+                            SteelVal::StringV(ev.text.into()),
+                        ]
+                        .into(),
+                    )
+                })
+                .collect();
+            SteelVal::ListV(list.into())
         });
 }
 

@@ -74,6 +74,12 @@
             console.log(decodeUtf8(ptr, len));
           };
         }
+        if (!importObject.env.scheme3d_js_text_input_open) {
+          importObject.env.scheme3d_js_text_input_open = function () {};
+        }
+        if (!importObject.env.scheme3d_js_text_input_close) {
+          importObject.env.scheme3d_js_text_input_close = function () {};
+        }
       },
     });
   }

@@ -2,6 +2,7 @@ pub mod assets;
 pub mod engine;
 pub mod loader;
 pub mod persist;
+pub mod text_input;
 pub mod watcher;
 pub mod web_bridge;
 
@@ -12,6 +13,7 @@ use steel::steel_vm::engine::Engine;
 pub use engine::ScriptHost;
 pub use loader::ProjectSources;
 pub use persist::{PersistStore, PersistValue};
+pub use text_input::{TextInputEvent, TextInputEventKind};
 pub use watcher::ScriptWatcher;
 pub use web_bridge::{run_web_hot_reload_loop, WebHotReloadBridge, WebReloadCommand};
 

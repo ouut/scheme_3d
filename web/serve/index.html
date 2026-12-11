@@ -66,6 +66,53 @@
     .s3d-btn:hover {
       background: rgba(51, 65, 85, 0.95);
     }
+    #s3d-text-bar {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    #s3d-text-bar.open {
+      display: flex;
+    }
+    #s3d-text-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(30, 41, 59, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    #s3d-text-input:focus {
+      border-color: #60a5fa;
+    }
+    #s3d-text-send {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+      padding: 7px 14px;
+      font-size: 13px;
+    }
+    #s3d-text-send:hover {
+      background: #1d4ed8;
+    }
+    #s3d-text-cancel {
+      padding: 7px 10px;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -73,6 +120,11 @@
     <span id="s3d-dot"></span>
     <span id="s3d-status">Booting WASM...</span>
     <button id="s3d-reset" class="s3d-btn" title="Clear persisted state & GPU cache and re-run (init)">Hard Reset</button>
+  </div>
+  <div id="s3d-text-bar" aria-hidden="true">
+    <input id="s3d-text-input" type="text" autocomplete="off" spellcheck="false" />
+    <button id="s3d-text-send" class="s3d-btn" type="button">Send</button>
+    <button id="s3d-text-cancel" class="s3d-btn" type="button" title="Cancel (Esc)">×</button>
   </div>
   <canvas id="glcanvas" tabindex="1"></canvas>
   <script src="./mq_js_bundle.js"></script>
